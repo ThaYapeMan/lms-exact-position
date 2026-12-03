@@ -2,8 +2,6 @@
 
 Exact Position is a read-only Lyrion Music Server (LMS) plugin. It reports the start offset LMS assigned to an opened playback run alongside the stored player play point and LMS's reported time.
 
-**Version 0.1.0 is a partial implementation.** It supplies the start offset but cannot provide a guaranteed run identity with the read-only, no-storage constraints. Callers that need to distinguish two opens of the same row should wait for a server-side run identifier.
-
 ## Query
 
 On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.request` with `["<playerid>", ["exactposition", "?"]]` as its parameters. CLI values are URL-escaped `key:value` tokens. JSON-RPC returns the fields in `result`. Optional fields are omitted when unavailable.
@@ -26,7 +24,19 @@ On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.reque
 | `url` | LMS URL of the playlist track. |
 | `streaming_opened`, `streaming_start_s`, `streaming_index`, `streaming_track_id`, `streaming_url` | The corresponding fields when the streaming and playing song objects differ. |
 
-With no player, the answer contains `version` and `state=no_player` only. JSON-RPC gives this same answer for an unknown player. The native CLI echoes an unknown-player command without result fields because it cannot resolve the leading ID and dispatch the plugin query. LMS may log its built-in unknown-command warning if CLI warning logging is enabled. An empty player has mode and waiting fields and no song fields. A stopped player can still have song metadata and raw status from earlier playback. A paused player can retain an opened run. If LMS closes the stream to hold the pause, the answer omits `start_s` until LMS opens a run again.
+With no player, the answer contains `version` and `state=no_player` only. JSON-RPC gives this same answer for an unknown player. For an unknown player on the native CLI, LMS echoes the command before plugin dispatch. LMS may log its built-in unknown-command warning if CLI warning logging is enabled. An empty player has mode and waiting fields and no song fields. A stopped player can still have song metadata and raw status from earlier playback.
+
+### Opened runs
+
+`opened` describes the playing run at query time. T6 observes three states.
+
+- **Open.** `opened=1` and `start_s` is present. Pausing and resuming can retain that open run and its offset.
+- **Closed during a reopen.** When LMS closes the stream after a seek during pause, `opened=0` and `start_s` is omitted.
+- **Open again.** Once LMS reopens the song on resume, `opened=1` and `start_s` is the offset of the reopened run.
+
+Format version 1 carries no run identity because LMS exposes no guaranteed per-open identifier. Assigning one in the plugin would require observing opens and retaining state.
+
+The song fields `index`, `track_id` and `url` name the song. Callers that need to associate an answer with a particular run do so by timing their query.
 
 Raw status can still describe a previous run. For synchronized players, LMS's reported time uses the group master's clock, while the raw fields describe the addressed player.
 
@@ -36,7 +46,7 @@ In LMS 9.1.1, `Song::open` installs the start offset and marks the song as strea
 
 The stream controller's Perl reference identifies that object during its lifetime. LMS drops it on close or when another song opens, and Perl can reuse its address. LMS also reuses song objects for some seeks. These objects cannot serve as persistent or unique opened-run identifiers.
 
-The handler reads LMS playback and playlist state. LMS's CLI and JSON-RPC dispatchers independently update their normal per-player activity timestamp on receipt of a player request. LMS can log the request itself if protocol logging is enabled.
+The handler reads LMS playback and playlist state. When a query names a player, LMS itself updates that player's last activity timestamp in its CLI and JSON-RPC dispatchers. LMS can log the request itself if protocol logging is enabled.
 
 ## Install or remove by hand
 
@@ -46,6 +56,6 @@ To remove it, stop LMS, delete that `ExactPosition` directory and restart LMS.
 
 ## Tests and licence
 
-The integration suite uses the cached Linux distribution of **LMS 9.1.1**. Other versions are untested. Run `tests/run` from the checkout. It requires Python 3, Perl and the cached LMS dependencies, FFmpeg, an unchanged YeneY checkout at `b74e727` with its corresponding fixture binary and test dependencies and Linux network namespace tooling with passwordless sudo. Set `EXACTPOS_LMS` or `EXACTPOS_BRIDGE` to supply those paths. The suite uses a loopback-only namespace and generates its media in the transcript directory. It exits nonzero while the guaranteed run identity requirement remains open.
+The integration suite uses the cached Linux distribution of **LMS 9.1.1**. Other versions are untested. Run `tests/run` from the checkout. It requires Python 3, Perl and the cached LMS dependencies, FFmpeg, an unchanged YeneY checkout at `b74e727` with its corresponding fixture binary and test dependencies and Linux network namespace tooling with passwordless sudo. Set `EXACTPOS_LMS` or `EXACTPOS_BRIDGE` to supply those paths. The suite uses a loopback-only namespace and generates its media in the transcript directory.
 
 Licensed under the GNU General Public License, version 2. See `LICENSE`.

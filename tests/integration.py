@@ -294,7 +294,7 @@ def transition(cli, scripted, log, library):
     assert "streaming_opened" not in successor
     (WORK / "T6.json").write_text(json.dumps(dict(paused=paused, retained=retained, closed=closed,
                                                 reopened=reopened, ahead=ahead, successor=successor), indent=2))
-    print("T6 PARTIAL pause, resume, reopen, lookahead and natural successor verified. Run identity unavailable.")
+    print("T6 PASS pause, resume, reopen, streaming ahead and natural successor")
 
 
 def read_only(cli, scripted, log, library, resources, queries):

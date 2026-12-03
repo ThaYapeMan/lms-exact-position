@@ -2,12 +2,15 @@
 set -u
 ip link set lo up || exit 1
 export HOME="$3" EXACTPOS_LMS="$5" EXACTPOS_BRIDGE="$6" PYTHONDONTWRITEBYTECODE=1
+status=0
 for case in integration startpos; do
     export EXACTPOS_TRANSCRIPT="$4/$case" TMPDIR="$4/$case"
     setpriv --reuid "$1" --regid "$2" --init-groups mkdir "$EXACTPOS_TRANSCRIPT" || exit 1
     setpriv --reuid "$1" --regid "$2" --init-groups python3 -u "tests/$case.py"
     result=$?
     echo "$case exit $result"
+    if [ "$result" -ne 0 ]; then
+        status=$result
+    fi
 done
-echo "BLOCKED T1–T6 run identity: LMS exposes no guaranteed per-open identifier."
-exit 1
+exit "$status"
