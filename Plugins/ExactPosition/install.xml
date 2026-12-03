@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension>
+  <id>lms-exact-position</id>
+  <name>Exact Position</name>
+  <module>Plugins::ExactPosition::Plugin</module>
+  <version>0.1.0</version>
+  <description>Read the start position LMS assigned to an opened playback run.</description>
+  <creator>Jaap van Vliet</creator>
+  <defaultState>enabled</defaultState>
+  <targetApplication>
+    <id>Lyrion Music Server</id>
+    <minVersion>9.1.1</minVersion>
+    <maxVersion>9.1.1</maxVersion>
+  </targetApplication>
+</extension>
