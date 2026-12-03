@@ -1,0 +1,463 @@
+"""Exercise the plugin over CLI and JSON-RPC on an isolated LMS 9.1.1."""
+from contextlib import ExitStack
+from pathlib import Path
+import http.client
+import json
+import math
+import os
+import re
+import select
+import shutil
+import socket
+import statistics
+import struct
+import subprocess
+import time
+import traceback
+from urllib.parse import quote, unquote
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = Path.home() / ".cache/yeney-test"
+LMS = Path(os.environ.get("EXACTPOS_LMS", CACHE / "real-lms-9.1.1"))
+WORK = Path(os.environ["EXACTPOS_TRANSCRIPT"])
+PLAYER = "02:00:00:00:15:01"
+HOST = "127.0.0.1"
+CLI = 19090
+HTTP = 19000
+
+
+def wait(check, timeout=8):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if result := check():
+            return result
+        time.sleep(0.002)
+    raise AssertionError(f"Timed out after {timeout} seconds")
+
+
+def equal(actual, expected):
+    assert actual == expected, (actual, expected)
+
+
+class Client:
+    def __init__(self, resources):
+        self.socket = resources.enter_context(socket.create_connection((HOST, CLI), timeout=3))
+        self.reader = resources.enter_context(self.socket.makefile("rb"))
+
+    def send(self, command):
+        self.socket.sendall((command + "\n").encode())
+
+    def read(self):
+        return [unquote(token) for token in self.reader.readline().decode().strip().split()]
+
+    def command(self, *words, player=PLAYER):
+        prefix = [player] if player else []
+        self.send(" ".join(quote(str(word), safe="+:?") for word in [*prefix, *words]))
+        return self.read()
+
+    def exact(self, player=PLAYER):
+        return dict(field.split(":", 1) for field in self.command("exactposition", "?", player=player)
+                    if re.match(r"^[a-z_]+:", field))
+
+
+class Rpc:
+    def __init__(self, resources):
+        self.connection = http.client.HTTPConnection(HOST, HTTP, timeout=3)
+        resources.callback(self.connection.close)
+
+    def call(self, player, *words):
+        self.connection.request(
+            "POST", "/jsonrpc.js",
+            json.dumps({"id": 1, "method": "slim.request", "params": [player, list(words)]}),
+            {"Content-Type": "application/json"},
+        )
+        response = self.connection.getresponse()
+        return json.loads(response.read())
+
+
+class ScriptedPlayer:
+    """Drive status packets at explicit times, independent of Exact Position replies."""
+
+    def __init__(self, resources):
+        self.socket = resources.enter_context(socket.create_connection((HOST, 3483), timeout=3))
+        self.buffer = bytearray()
+        self.tick = 100
+        address = bytes.fromhex(PLAYER.replace(":", ""))
+        self.send(b"HELO", struct.pack("!BB6s16sHII2s", 12, 0, address, bytes(16), 0, 0, 0, b"EN")
+                  + b"Model=fixture,ModelName=Fixture,AccuratePlayPoints=1,MaxSampleRate=96000,alc,flc")
+
+    def send(self, opcode, body):
+        self.socket.sendall(opcode + struct.pack("!I", len(body)) + body)
+
+    def stat(self, event, elapsed=0):
+        self.tick += 10
+        self.send(b"STAT", struct.pack("!4sBBBIIIIHIIIIHIIH", event, 0, 0, 0, 65536, 0, 0,
+                                     0, 0, self.tick, 65536, 0, elapsed // 1000, 0, elapsed, 0, 0))
+
+    def stream(self, command=b"s"):
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if len(self.buffer) >= 2:
+                length = struct.unpack_from("!H", self.buffer)[0]
+                if len(self.buffer) >= length + 2:
+                    packet = bytes(self.buffer[2:length + 2])
+                    del self.buffer[:length + 2]
+                    if packet.startswith(b"strm" + command):
+                        return packet
+                    continue
+            if select.select([self.socket], [], [], 0.1)[0]:
+                data = self.socket.recv(65536)
+                assert data, "LMS disconnected scripted player"
+                self.buffer.extend(data)
+        raise AssertionError(f"No strm {command!r}")
+
+
+def terminate(process):
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+def media():
+    library = WORK / "library"
+    library.mkdir()
+    for name, codec, rate, length, pitch in (
+        ("first.flac", "flac", 44100, 61, 331),
+        ("first.m4a", "alac", 96000, 61, 431),
+        ("second.m4a", "alac", 96000, 61, 581),
+    ):
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i",
+                        f"sine=frequency={pitch}:sample_rate={rate}:duration={length}",
+                        "-ac", "2", "-c:a", codec, str(library / name)], check=True)
+    return library
+
+
+def server(resources, label, library):
+    base = WORK / label
+    base.mkdir()
+    plugins = base / "cache/InstalledPlugins/Plugins"
+    native = plugins / "NativeAlac"
+    native.mkdir(parents=True)
+    (native / "install.xml").write_text(
+        "<extension><id>native-alac-fixture</id><name>Native ALAC fixture</name><version>1.0</version>"
+        "<defaultState>enabled</defaultState><targetApplication><id>Lyrion Music Server</id>"
+        "<minVersion>9.1.1</minVersion><maxVersion>*</maxVersion></targetApplication></extension>"
+    )
+    (native / "custom-types.conf").write_text("alc m4a,mp4,m4b audio/x-m4a-lossless audio\n")
+    (native / "custom-convert.conf").write_text("proxy alcx alc\nproxy mp4 alc\nalcx alc * *\n\t-\nmp4 alc * *\n\t-\n")
+    shutil.copytree(ROOT / "Plugins/ExactPosition", plugins / "ExactPosition")
+    for directory in ("prefs/plugin", "playlists", "log"):
+        (base / directory).mkdir(parents=True)
+    (base / "prefs/server.prefs").write_text(
+        f"---\naudiodir: {library}\nplaylistdir: {base / 'playlists'}\ncheckVersion: 0\n"
+        "language: EN\nprioritizeNative: 1\ndisabledformats:\n"
+        + "".join(f"  - {source}-{dest}-*-*\n" for source in ("alc", "alcx", "mp4")
+                  for dest in ("flc", "pcm", "mp3", "aac"))
+    )
+    (base / "prefs/plugin/cli.prefs").write_text(f"---\ncliport: {CLI}\n_version: 1\n")
+    env = dict(os.environ, PERL5LIB=os.pathsep.join([
+        str(CACHE / "real-lms-perl5/lib/perl5"), os.environ.get("PERL5LIB", "")
+    ]))
+    output = resources.enter_context((base / "startup.log").open("w"))
+    process = subprocess.Popen(
+        ["perl", str(LMS / "slimserver.pl"), "--prefsdir", str(base / "prefs"),
+         "--cachedir", str(base / "cache"), "--logdir", str(base / "log"),
+         "--httpport", str(HTTP), "--httpaddr", HOST, "--cliport", str(CLI),
+         "--cliaddr", HOST, "--playeraddr", HOST, "--streamaddr", HOST,
+         "--advertiseaddr", HOST, "--norestart", "--debug=player.source=INFO"],
+        stdout=output, stderr=subprocess.STDOUT, env=env,
+    )
+    resources.callback(terminate, process)
+
+    def connect():
+        assert process.poll() is None, (base / "startup.log").read_text()
+        try:
+            return Client(resources)
+        except OSError:
+            return None
+
+    cli = wait(connect, 30)
+    equal(cli.command("version", "?", player="")[-1], "9.1.1")
+    cli.command("rescan", player="")
+    wait(lambda: cli.command("rescan", "?", player="")[-1] == "0"
+         and cli.command("info", "total", "songs", "?", player="")[-1] == "3", 45)
+    return cli, base / "log/server.log"
+
+
+def log_since(log, mark):
+    with log.open() as stream:
+        stream.seek(mark)
+        return stream.read()
+
+
+def truth(log, mark, codec):
+    evidence = log_since(log, mark)
+    opening = re.findall(r"Song::open .*?seek=\w+ time=([\d.]+)", evidence)
+    formats = re.findall(r"Song::open .*?streamformat=(\w+)", evidence)
+    equal(len(opening), 1)
+    equal(formats, [codec])
+    offsets = re.findall(r"Seeking in (\d+) into", evidence)
+    equal(len(offsets), 1)
+    # File::open installs the target only when the file seek moves past its base offset.
+    file_base = re.findall(r"duration: .*?offset: \[(\d+)\]", evidence)
+    return float(opening[0]) if int(offsets[0]) > int(file_base[-1]) else 0.0
+
+
+def opened(cli, player=PLAYER):
+    answer = cli.exact(player)
+    return answer if answer.get("opened") == "1" else None
+
+
+def load(cli, library, name, player=PLAYER):
+    cli.command("playlist", "play", (library / name).as_uri(), player=player)
+
+
+def start(cli, scripted, library, name):
+    load(cli, library, name)
+    scripted.stream()
+    scripted.stat(b"STMc")
+    scripted.stat(b"STMs")
+    wait(lambda: not any(field == "waitingToPlay:1" for field in cli.command("status", "-", "1")))
+
+
+def seek(cli, scripted, log, target, codec):
+    mark = log.stat().st_size
+    cli.command("time", target)
+    scripted.stream()
+    answer = wait(lambda: opened(cli))
+    expected = truth(log, mark, codec)
+    equal(float(answer["start_s"]), expected)
+    return answer, expected
+
+
+def percentiles(values):
+    return (min(values), statistics.median(values), sorted(values)[math.ceil(.95 * len(values)) - 1],
+            max(values))
+
+
+def transition(cli, scripted, log, library):
+    cli.command("stop")
+    cli.command("playlist", "clear")
+    for name in ("first.m4a", "second.m4a"):
+        cli.command("playlist", "add", (library / name).as_uri())
+    equal(cli.command("playlist", "tracks", "?")[-1], "2")
+    cli.command("play")
+    scripted.stream()
+    scripted.stat(b"STMc")
+    scripted.stat(b"STMs")
+    wait(lambda: cli.exact().get("waitingtoplay") == "0")
+
+    scripted.stat(b"STMt", 600)
+    wait(lambda: cli.exact().get("elapsed_ms") == "600")
+    cli.command("pause", "1")
+    paused = cli.exact()
+    equal((paused["mode"], paused["opened"], paused["start_s"]), ("pause", "1", "0"))
+    cli.command("pause", "0")
+    retained = cli.exact()
+    equal((retained["mode"], retained["opened"], retained["start_s"]), ("play", "1", "0"))
+
+    cli.command("pause", "1")
+    cli.command("time", "12.5")
+    closed = cli.exact()
+    equal((closed["mode"], closed["opened"]), ("pause", "0"))
+    assert "start_s" not in closed
+    mark = log.stat().st_size
+    cli.command("pause", "0")
+    scripted.stream()
+    reopened = wait(lambda: opened(cli))
+    equal(float(reopened["start_s"]), truth(log, mark, "alc"))
+    equal(float(reopened["start_s"]), 12.5)
+    scripted.stat(b"STMc")
+    scripted.stat(b"STMs")
+    wait(lambda: cli.exact().get("waitingtoplay") == "0")
+
+    mark = log.stat().st_size
+    scripted.stat(b"STMd", 600)
+    scripted.stream()
+    ahead = cli.exact()
+    equal((ahead["index"], ahead["start_s"], ahead["streaming_index"], ahead["streaming_opened"]),
+          ("0", "12.5", "1", "1"))
+    equal(float(ahead["streaming_start_s"]), truth(log, mark, "alc"))
+    equal(ahead["streaming_url"], (library / "second.m4a").as_uri())
+    scripted.stat(b"STMc")
+    scripted.stat(b"STMs")
+    successor = wait(lambda: (row if (row := cli.exact()).get("index") == "1" and
+                              row.get("opened") == "1" else None))
+    equal(successor["start_s"], "0")
+    equal(successor["track_id"], ahead["streaming_track_id"])
+    assert "streaming_opened" not in successor
+    (WORK / "T6.json").write_text(json.dumps(dict(paused=paused, retained=retained, closed=closed,
+                                                reopened=reopened, ahead=ahead, successor=successor), indent=2))
+    print("T6 PARTIAL pause, resume, reopen, lookahead and natural successor verified. Run identity unavailable.")
+
+
+def read_only(cli, scripted, log, library, resources, queries):
+    wait(lambda: cli.command("connected", "?")[-1] == "1")
+    start(cli, scripted, library, "first.flac")
+    scripted.stat(b"STMt", 61000)
+    wait(lambda: float(cli.command("time", "?")[-1]) == 61)
+    observer = Client(resources)
+    observer.send("listen 1")
+    equal(observer.read(), ["listen", "1"])
+    def snapshot():
+        return dict(
+            status=cli.command("status", "-", "2", "tags:u"),
+            playlist=cli.command("playlist", "tracks", "?"),
+            power=cli.command("power", "?"),
+            mode=cli.command("mode", "?"),
+        )
+
+    initial = snapshot()
+    before = log.stat().st_size
+    for _ in range(queries):
+        equal(cli.exact()["mode"], "play")
+    final = snapshot()
+    equal(final, initial)
+    log_lines = log_since(log, before)
+    # Strip log timestamps, and compare the playlist timestamp within each run.
+    log_lines = re.sub(r"^\[[^\]]+\] ", "", log_lines, flags=re.MULTILINE)
+    final["status"] = [field for field in final["status"] if not field.startswith("playlist_timestamp:")]
+    notifications = []
+    observer.send("version ?")
+    while (line := observer.read()) != ["version", "9.1.1"]:
+        assert line, "LMS disconnected the notification reader"
+        notifications.append(line)
+    return dict(observation=final, log=log_lines, notifications=notifications)
+
+
+
+def main():
+    library = media()
+    failures = []
+
+    def case(name, description, test):
+        try:
+            test()
+        except Exception:
+            failures.append(name)
+            print(f"{name} FAIL {description}")
+            traceback.print_exc()
+
+    with ExitStack() as resources:
+        cli, log = server(resources, "with-plugin", library)
+        rpc = Rpc(resources)
+
+        def absent():
+            equal(cli.exact(""), {"version": "1", "state": "no_player"})
+            equal(rpc.call("", "exactposition", "?")["result"], {"version": 1, "state": "no_player"})
+            unknown = "02:00:00:00:15:ff"
+            equal(rpc.call(unknown, "exactposition", "?")["result"]["state"], "no_player")
+            equal(cli.command("exactposition", "?", player=unknown), [unknown, "exactposition", "?"])
+            print("T8 missing cases PASS no player and unknown player over CLI and JSON-RPC")
+
+        case("T8", "missing and unknown players", absent)
+        scripted = ScriptedPlayer(resources)
+        empty = wait(lambda: row if (row := cli.exact()).get("state") == "empty" else None)
+        equal(empty["mode"], "stop")
+
+        def t1():
+            for name, codec in (("first.flac", "flc"), ("first.m4a", "alc")):
+                start(cli, scripted, library, name)
+                for target in ("12", "12.5", "20.25", "0.05", "0"):
+                    answer, expected = seek(cli, scripted, log, target, codec)
+                    print(f"  {codec} target={target} LMS_open={expected} answer={answer['start_s']}")
+            print("T1 PASS five absolute seeks on native FLAC and 96 kHz native ALAC match the open log")
+
+        def t2():
+            start(cli, scripted, library, "first.m4a")
+            scripted.stat(b"STMt", 753)
+            wait(lambda: cli.exact().get("elapsed_ms") == "753")
+            _, expected = seek(cli, scripted, log, "+12", "alc")
+            assert expected >= 12.753, expected
+            print(f"T2 PASS relative seek matched LMS open at {expected} s")
+
+        def t3_t4():
+            from threading import Timer
+            start(cli, scripted, library, "first.m4a")
+            scripted.stat(b"STMt", 500)
+            wait(lambda: cli.exact().get("elapsed_ms") == "500")
+
+            # Release the new report on a wall-clock schedule, independent of every read.
+            def release():
+                scripted.stat(b"STMc")
+                scripted.stat(b"STMt", 0)
+
+            timer = Timer(.75, release)
+            timer.start()
+            try:
+                begin = time.monotonic_ns()
+                answer, expected = seek(cli, scripted, log, "12", "alc")
+                equal((expected, answer["elapsed_ms"], answer["waitingtoplay"]), (12.0, "500", "1"))
+                equal(float(answer["time_s"]), 12.5)
+                equal(float(cli.command("time", "?")[-1]), 12.5)
+                measured = (time.monotonic_ns() - begin) / 1e6
+                print(f"T4 PASS held new STAT 750 ms, old elapsed 500 ms, LMS time 12.5 s, "
+                      f"open log and plugin 12 s at {measured:.3f} ms")
+            finally:
+                timer.join()
+            wait(lambda: cli.exact().get("elapsed_ms") == "0")
+            scripted.stat(b"STMt", 500)
+            wait(lambda: cli.exact().get("elapsed_ms") == "500")
+            answer, expected = seek(cli, scripted, log, "60.95", "alc")
+            equal((float(answer["start_s"]), float(answer["time_s"]), float(answer["duration_s"])),
+                  (60.95, 61.0, 61.0))
+            equal(float(cli.command("time", "?")[-1]), 61.0)
+            (WORK / "answer.json").write_text(json.dumps(rpc.call(PLAYER, "exactposition", "?")["result"], indent=2))
+            print("T3 PASS start 60.95 s, LMS time capped at duration 61 s")
+
+        def t8_loaded():
+            start(cli, scripted, library, "first.flac")
+            cli.command("pause", "1")
+            equal(cli.exact()["mode"], "pause")
+            cli.command("stop")
+            answer = cli.exact()
+            equal((answer["state"], answer["mode"], answer["opened"]), ("stopped", "stop", "0"))
+            assert "start_s" not in answer
+            print("T8 loaded cases PASS empty, paused and stopped")
+
+        def t9():
+            start(cli, scripted, library, "first.flac")
+            values = []
+            for _ in range(1000):
+                begin = time.monotonic_ns()
+                cli.exact()
+                values.append((time.monotonic_ns() - begin) / 1e6)
+            _, median, p95, maximum = percentiles(values)
+            (WORK / "T9.json").write_text(json.dumps(values))
+            print(f"T9 PASS 1000 CLI round trips, median/p95/max {median:.3f}/{p95:.3f}/{maximum:.3f} ms")
+
+        case("T1", "absolute seeks", t1)
+        case("T2", "relative seek", t2)
+        case("T3/T4", "clamp and contamination", t3_t4)
+        case("T6", "pause, resume and successor", lambda: transition(cli, scripted, log, library))
+        case("T8", "empty, paused and stopped", t8_loaded)
+        case("T9", "query costs", t9)
+
+    with ExitStack() as resources:
+        cli, log = server(resources, "query-comparison", library)
+        scripted = ScriptedPlayer(resources)
+        observed = read_only(cli, scripted, log, library, resources, 200)
+    with ExitStack() as resources:
+        cli, log = server(resources, "control-queries", library)
+        scripted = ScriptedPlayer(resources)
+        control = read_only(cli, scripted, log, library, resources, 0)
+    (WORK / "T7.json").write_text(json.dumps(dict(observed=observed, control=control), indent=2))
+
+    def t7():
+        assert not any("exactposition" in " ".join(line) for line in observed["notifications"])
+        equal(observed, control)
+        print("T7 PASS 200 queries leave playback status, playlist, power, mode, log and notifications equal")
+
+    case("T7", "read-only comparison", t7)
+    if failures:
+        print("Failed cases:", ", ".join(failures))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
