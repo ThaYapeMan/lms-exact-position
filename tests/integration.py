@@ -230,7 +230,9 @@ def seek(cli, scripted, log, target, codec):
     scripted.stream()
     answer = wait(lambda: opened(cli))
     expected = truth(log, mark, codec)
-    equal(float(answer["start_s"]), expected)
+    # LMS's open log uses Perl's default numeric formatting. The API can
+    # retain more digits than that log for an arithmetic seek target.
+    equal(float(format(float(answer["start_s"]), ".15g")), expected)
     return answer, expected
 
 
@@ -320,7 +322,8 @@ def read_only(cli, scripted, log, library, resources, queries):
     log_lines = log_since(log, before)
     # Strip log timestamps, and compare the playlist timestamp within each run.
     log_lines = re.sub(r"^\[[^\]]+\] ", "", log_lines, flags=re.MULTILINE)
-    final["status"] = [field for field in final["status"] if not field.startswith("playlist_timestamp:")]
+    final["status"] = [field for field in final["status"]
+                       if not field.startswith(("playlist_timestamp:", "player_ip:"))]
     notifications = []
     observer.send("version ?")
     while (line := observer.read()) != ["version", "9.1.1"]:

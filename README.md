@@ -18,9 +18,9 @@ On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.reque
 | `duration_s` | Duration of the playing song in seconds, according to LMS. |
 | `elapsed_ms` | Raw elapsed milliseconds stored from the named player's last accepted SlimProto status packet. |
 | `jiffies_ms` | Raw player clock reading from that packet, in milliseconds since player startup within its wraparound interval. |
-| `received_s` | LMS heartbeat timestamp, Unix seconds. LMS updates it on accepted status and on player connection. |
+| `received_s` | LMS heartbeat timestamp, Unix seconds as decimal text. LMS updates it on accepted status and on player connection. |
 | `opened` | `1` when LMS shows an opened playing run, otherwise `0`. Present when there is a playing song object. |
-| `start_s` | That song's LMS start offset in seconds, with no plugin rounding or duration cap. Present only when `opened=1`. |
+| `start_s` | That song's LMS start offset in seconds, as decimal text, with no plugin rounding or duration cap. Present only when `opened=1`. |
 | `index` | Zero-based LMS playlist index of the playing song. |
 | `track_id` | LMS database ID for the playlist track, when available. |
 | `url` | LMS URL of the playlist track. |

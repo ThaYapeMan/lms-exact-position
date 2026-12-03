@@ -42,7 +42,8 @@ sub query {
     if ($status && defined $status->{jiffies}) {
         $request->addResult('elapsed_ms', $status->{elapsed_milliseconds});
         $request->addResult('jiffies_ms', $status->{jiffies});
-        $request->addResult('received_s', $Slim::Networking::Slimproto::heartbeat{$player->id});
+        my $received = $Slim::Networking::Slimproto::heartbeat{$player->id};
+        $request->addResult('received_s', decimal($received)) if defined $received;
     }
 
     my $duration = $playing ? $playing->duration : undef;
@@ -69,6 +70,14 @@ sub query {
     $request->setStatusDone;
 }
 
+sub decimal {
+    my ($value) = @_;
+    my $text = "$value";
+    # Perl's default numeric stringification may use fewer digits than a
+    # floating-point value needs for a round trip through either transport.
+    return $text == $value ? "$text" : sprintf('%.17g', $value);
+}
+
 sub songResult {
     my ($request, $prefix, $song, $stream, $mode) = @_;
     my $status = $song->status;
@@ -79,7 +88,7 @@ sub songResult {
     );
 
     $request->addResult($prefix . 'opened', $opened ? 1 : 0);
-    $request->addResult($prefix . 'start_s', $song->startOffset) if $opened;
+    $request->addResult($prefix . 'start_s', decimal($song->startOffset)) if $opened;
     $request->addResult($prefix . 'index', $song->index);
 
     my $track = $song->track;
