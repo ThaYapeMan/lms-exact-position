@@ -1,78 +1,12 @@
+                    GNU GENERAL PUBLIC LICENSE
+                       Version 2, June 1991
 
-		SLIM DEVICES LICENSE NOTICE
-
-Please be aware that not all software distributed by Slim Devices
-is licensed under the GPL. If you wish to redistribute any of our
-software, please be sure to first read the GPL, and then make sure
-that you are only distributing materials which we've explicity
-licensed for such use. Feel free to contact us if you have any
-questions, or would like permission to distribute our other non-GPL
-programs. Also, be aware that standard copyright rules apply in any
-case where no particular license is given.
-
-Each of the software products we ship are licensed as follows:
-
-- All of Lyrion Music Server's perl code is licensed for redistribution
-or inclusion in other software per version 2 of the GPL license,
-included below for your convenience.
-
-- SoftSqueeze is (c) Richard Titmuss and is licensed under GPL.
-
-- The CODE2000 TrueType Font is (c) James Kass and is Shareware.
-  See Graphics/CODE2000.HTM for more information.
-
-- Certain integral components of Lyrion Music Server, such as CPAN modules,
-are (c) of their respective authors, and are included in Lyrion Music Server
-per their respective licenses.
-
-- Certain ancillary programs included in the Lyrion Music Server distribution
-on our web site are licensed to us only for direct distribution to
-end-users. These include the Windows installer and Activestate
-binaries.
-
-- Squeezebox firmare may not be redistributed under any
-circumstances. It is (c) Slim Devices, and additonally contains
-code which is (c) Ubicom. Ubicom's code is licenced to us only
-for direct distribution in binary form. You may use the firmware
-only on hardware manufactured by Slim Devices.
-
-- SLIMP3 firmware is (c) Slim Devices, and source is available
-under the Slim Devices Public Source Licence, for certain educational
-and hobbyist uses. Please read the license carefully.
-
-- Slim Devices logos, graphics, animations, and documentation are
-(c) Slim Devices and are not licensed for redistribution. When in
-doubt look for a GPL notice at the top of the file, or ask us for
-written permission to redistribute, which we will grant for any
-reasonable purpose.
-
-- Squeezebox2 firmware additionally contains the following code:
-   - Kiss FFT, Copyright (c) 2003-2004, Mark Borgerding, licensed under
-     a modified BSD license (reproduced below).
-   - 16:16 fixed math routines, Copyright (c) 2001 Beartronics, licensed
-     under the "Artistic License"
-     (http://www.opensource.org/licenses/artistic-license.html). Copies of
-     modified source files can be found at
-     http://www.slimdevices.com/opensource/fixed_math.tar.gz.
-
-- The following applies to Squeezebox2 distribution:
-This product is protected by certain intellectual property rights of
-Microsoft Corporation. Use or distribution of such technology outside
-of this product is prohibited without a license from Microsoft or
-authorized Microsoft subsidiary.
-
-#------------------------------------------------------------------
-
-
-		    GNU GENERAL PUBLIC LICENSE
-		       Version 2, June 1991
-
- Copyright (C) 1989, 1991 Free Software Foundation, Inc.
- 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
+ Copyright (C) 1989, 1991 Free Software Foundation, Inc.,
+ <https://fsf.org/>
  Everyone is permitted to copy and distribute verbatim copies
  of this license document, but changing it is not allowed.
 
-			          Preamble
+                            Preamble
 
   The licenses for most software are designed to take away your
 freedom to share and change it.  By contrast, the GNU General Public
@@ -81,7 +15,7 @@ software--to make sure the software is free for all its users.  This
 General Public License applies to most of the Free Software
 Foundation's software and to any other program whose authors commit to
 using it.  (Some other Free Software Foundation software is covered by
-the GNU Library General Public License instead.)  You can apply it to
+the GNU Lesser General Public License instead.)  You can apply it to
 your programs, too.
 
   When we speak of free software, we are referring to freedom, not
@@ -122,8 +56,7 @@ patent must be licensed for everyone's free use or not licensed at all.
   The precise terms and conditions for copying, distribution and
 modification follow.
 
-
-		    GNU GENERAL PUBLIC LICENSE
+                    GNU GENERAL PUBLIC LICENSE
    TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
 
   0. This License applies to any program or other work which contains
@@ -177,7 +110,7 @@ above, provided that you also meet all of these conditions:
     License.  (Exception: if the Program itself is interactive but
     does not normally print such an announcement, your work based on
     the Program is not required to print an announcement.)
-
+
 These requirements apply to the modified work as a whole.  If
 identifiable sections of that work are not derived from the Program,
 and can be reasonably considered independent and separate works in
@@ -322,7 +255,7 @@ make exceptions for this.  Our decision will be guided by the two goals
 of preserving the free status of all derivatives of our free software and
 of promoting the sharing and reuse of software generally.
 
-			    NO WARRANTY
+                            NO WARRANTY
 
   11. BECAUSE THE PROGRAM IS LICENSED FREE OF CHARGE, THERE IS NO WARRANTY
 FOR THE PROGRAM, TO THE EXTENT PERMITTED BY APPLICABLE LAW.  EXCEPT WHEN
@@ -344,71 +277,62 @@ YOU OR THIRD PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER
 PROGRAMS), EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGES.
 
-		     END OF TERMS AND CONDITIONS
+                     END OF TERMS AND CONDITIONS
 
-#------------------------------------------------------------------
+            How to Apply These Terms to Your New Programs
 
-Monkey's Audio License Agreement (3 clause BSD)
+  If you develop a new program, and you want it to be of the greatest
+possible use to the public, the best way to achieve this is to make it
+free software which everyone can redistribute and change under these terms.
 
-Copyright © 2000-2025 by Matthew T. Ashland. All rights reserved.
+  To do so, attach the following notices to the program.  It is safest
+to attach them to the start of each source file to most effectively
+convey the exclusion of warranty; and each file should have at least
+the "copyright" line and a pointer to where the full notice is found.
 
-Redistribution and use in source and binary forms, with or without modification, are
-permitted provided that the following conditions are met:
+    <one line to give the program's name and a brief idea of what it does.>
+    Copyright (C) <year>  <name of author>
 
-1) Redistributions of source code must retain the above copyright notice, this list of
-conditions and the following disclaimer.
+    This program is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 2 of the License, or
+    (at your option) any later version.
 
-2) Redistributions in binary form must reproduce the above copyright notice, this list of
-conditions and the following disclaimer in the documentation and/or other materials
-provided with the distribution.
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
 
-3) Neither the name of the copyright holder nor the names of its contributors may be used
-to endorse or promote products derived from this software without specific prior written
-permission.
+    You should have received a copy of the GNU General Public License along
+    with this program; if not, see <https://www.gnu.org/licenses/>.
 
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY
-EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
-REGENTS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
-EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
-SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
-HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
-TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+Also add information on how to contact you by electronic and paper mail.
 
-#------------------------------------------------------------------
+If the program is interactive, make it output a short notice like this
+when it starts in an interactive mode:
 
-Kiss FFT used under the following license:
+    Gnomovision version 69, Copyright (C) year name of author
+    Gnomovision comes with ABSOLUTELY NO WARRANTY; for details type `show w'.
+    This is free software, and you are welcome to redistribute it
+    under certain conditions; type `show c' for details.
 
-Copyright (c) 2003-2004, Mark Borgerding
+The hypothetical commands `show w' and `show c' should show the appropriate
+parts of the General Public License.  Of course, the commands you use may
+be called something other than `show w' and `show c'; they could even be
+mouse-clicks or menu items--whatever suits your program.
 
-All rights reserved.
+You should also get your employer (if you work as a programmer) or your
+school, if any, to sign a "copyright disclaimer" for the program, if
+necessary.  Here is a sample; alter the names:
 
-Redistribution and use in source and binary forms, with or without modification, are
-permitted provided that the following conditions are met:
+  Yoyodyne, Inc., hereby disclaims all copyright interest in the program
+  `Gnomovision' (which makes passes at compilers) written by James Hacker.
 
-* Redistributions of source code must retain the above copyright notice, this list of
-  conditions and the following disclaimer.
+  <signature of Moe Ghoul>, 1 April 1989
+  Moe Ghoul, President of Vice
 
-* Redistributions in binary form must reproduce the above copyright notice, this list
-  of conditions and the following disclaimer in the documentation and/or other materials
-  provided with the distribution.
-
-* Neither the author nor the names of any contributors may be used to endorse or
-  promote products derived from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY
-EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
-COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
-EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
-SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
-HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
-TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-#------------------------------------------------------------------
-
-The Code2000 font is copyright James Kass, distributed by permission of the author.
-
-Details about Code2000 may be found in Graphics/CODE2000.HTM
+This General Public License does not permit incorporating your program into
+proprietary programs.  If your program is a subroutine library, you may
+consider it more useful to permit linking proprietary applications with the
+library.  If this is what you want to do, use the GNU Lesser General
+Public License instead of this License.

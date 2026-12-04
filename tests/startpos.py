@@ -10,7 +10,7 @@ import sys
 import time
 import types
 
-from integration import Client, LMS, ROOT, WORK, equal, percentiles, truth
+from integration import Client, LMS, LMS_VERSION, ROOT, WORK, equal, percentiles, truth
 
 BRIDGE = Path(os.environ["EXACTPOS_BRIDGE"])
 FIXTURE = BRIDGE / "tests/real_lms_test.py"
@@ -106,6 +106,8 @@ def main():
     subprocess.run(["perl", "-MIO::Socket::SSL", "-MNet::SSLeay", "-e", "1"],
                    env=dict(os.environ, PERL5LIB=str(perl / "lib/perl5")), check=True)
     source = FIXTURE.read_text()
+    source = replace_once(source, "cli('version ?')[-1]=='9.1.1'",
+                          f"cli('version ?')[-1]=={LMS_VERSION!r}")
     source = replace_once(source, "    tap=Tap()\n", "")
     source = source.replace("f'--server=127.0.0.1:{tap.port}'", "'--server=127.0.0.1:3483'")
     source = replace_once(source, "install()\nperl_env", "install()\ninstall_plugin(base)\nperl_env")

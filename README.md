@@ -9,7 +9,11 @@ On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.reque
 | Field | Meaning |
 | --- | --- |
 | `version` | Response format version, integer `1`. |
-| `state` | `no_player`, `empty` (no song in the controller queue), `stopped` (a retained song in stop mode), or `loaded`. |
+| `lms_version` | The running LMS version. Uses `unknown` if LMS does not supply a version. |
+| `plugin_version` | Exact Position version, currently `0.2.0`. |
+| `tested` | `1` for an LMS version that passed the suite (currently 9.1.1), otherwise `0`. |
+| `state` | `no_player`, `empty` (no song in the controller queue), `stopped` (a retained song in stop mode), `loaded`, or `unsupported`. |
+| `missing` | The LMS dependency that is unavailable, raises an error or warning, or returns an unexpected value. Present for `unsupported` only. |
 | `mode` | LMS status mode, `play`, `pause` or `stop`. |
 | `waitingtoplay` | `1` when LMS status would include `waitingToPlay:1`, otherwise `0`. |
 | `time_s` | LMS's `time ?` in seconds, including its normal extrapolation, pause and duration rules. |
@@ -24,7 +28,11 @@ On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.reque
 | `url` | LMS URL of the playlist track. |
 | `streaming_opened`, `streaming_start_s`, `streaming_index`, `streaming_track_id`, `streaming_url` | The corresponding fields when the streaming and playing song objects differ. |
 
-With no player, the answer contains `version` and `state=no_player` only. JSON-RPC gives this same answer for an unknown player. For an unknown player on the native CLI, LMS echoes the command before plugin dispatch. LMS may log its built-in unknown-command warning if CLI warning logging is enabled. An empty player has mode and waiting fields and no song fields. A stopped player can still have song metadata and raw status from earlier playback.
+With no player, the answer contains the four version and test fields and `state=no_player`. JSON-RPC gives this same answer for an unknown player. For an unknown player on the native CLI, LMS echoes the command before plugin dispatch. LMS may log its built-in unknown-command warning if CLI warning logging is enabled. An empty player has mode and waiting fields and no song fields. A stopped player can still have song metadata and raw status from earlier playback.
+
+An `unsupported` answer contains the four version and test fields, `state` and `missing`. Playback and start-position fields are omitted. The plugin checks LMS dependencies at startup, guards playback reads at query time and logs the first incompatibility at most once per LMS start.
+
+On LMS 9.1.1 and later, Exact Position is eligible to load. On an untested version, it answers in full when the compatibility checks pass and sets `tested=0`. Callers decide whether to accept the result. A change in the meaning of a value can pass the checks if LMS keeps the same names and returns values of the same shape. Run the suite on the upgraded LMS to check for those changes.
 
 ### Opened runs
 
@@ -48,6 +56,26 @@ The stream controller's Perl reference identifies that object during its lifetim
 
 The handler reads LMS playback and playlist state. When a query names a player, LMS itself updates that player's last activity timestamp in its CLI and JSON-RPC dispatchers. LMS can log the request itself if protocol logging is enabled.
 
+## LMS dependencies
+
+| LMS package | Names | Purpose |
+| --- | --- | --- |
+| `main` | `$VERSION` | Identify the running LMS and determine `tested`. |
+| `Slim::Plugin::Base` | `initPlugin` lifecycle | Load the plugin and run its startup checks. |
+| `Slim::Control::Request` | `addDispatch`, `client`, `addResult`, `setStatusDone` | Use the standard query APIs to register the command, resolve the addressed client and send the answer. |
+| `Slim::Utils::Log` | `addLogCategory`, logger `warn` | Register the category and log the first compatibility problem. |
+| `Slim::Player::Player` | `isPlayer` | Distinguish an LMS player from other clients. |
+| `Slim::Player::Client` | `controller`, `id`, `isPlaying` | Read the playback controller, look up the player's heartbeat, and detect waiting to play. |
+| `Slim::Player::StreamingController` | `playingSong`, `streamingSong`, `songStreamController`, `master`, `isPaused`, `isStopped` | Use read accessors for the song queue, installed stream controller, sync master, and clock fallback conditions. |
+| `Slim::Player::Source` | `playmode`, `songTime` | Read LMS's normal mode and elapsed time. The mode query supplies only the player argument. |
+| `Slim::Player::Squeezebox2` | Player class, `songElapsedSeconds` | Identify the family whose clock read can create a play-point entry. Before its first stored play point, use the open offset or zero, with LMS's duration cap, while the controller is neither paused nor stopped. |
+| `Slim::Player::Song` | `status`, `STATUS_READY`, `STATUS_STREAMING`, `STATUS_PLAYING`, `STATUS_FAILED`, `STATUS_FINISHED`, `startOffset`, `duration`, `index`, `track` | Use LMS accessors and status constants to establish whether a run is open and read the song's offset, duration and identity. |
+| `Slim::Player::SongStreamController` | `song` | Use the read accessor to identify the installed stream's owner. |
+| `Slim::Schema::Track` | `id`, `url` | Use the track accessors to identify the playlist row. |
+| `Slim::Networking::Slimproto` | `%status` with `jiffies` and `elapsed_milliseconds`, `%heartbeat` | Read raw play points and receipt timestamps. The direct status read avoids creating a player entry through `getPlayPointData`. The plugin reads the heartbeat table for the stored timestamp. |
+
+The LMS plugin loader, request registration, response delivery and logger are the host APIs for these checks. A host that removes registration or response delivery cannot carry a compatibility answer through this query.
+
 ## Install or remove by hand
 
 Stop LMS. Copy the repository's `Plugins/ExactPosition` directory to the LMS cache directory under `InstalledPlugins/Plugins/ExactPosition`. It must contain `Plugin.pm` and `install.xml`. Restart LMS and check that Exact Position is enabled on the Plugins page.
@@ -56,6 +84,16 @@ To remove it, stop LMS, delete that `ExactPosition` directory and restart LMS.
 
 ## Tests and licence
 
-The integration suite uses the cached Linux distribution of **LMS 9.1.1**. Other versions are untested. Run `tests/run` from the checkout. It requires Python 3, Perl and the cached LMS dependencies, FFmpeg, an unchanged YeneY checkout at `b74e727` with its corresponding fixture binary and test dependencies and Linux network namespace tooling with passwordless sudo. Set `EXACTPOS_LMS` or `EXACTPOS_BRIDGE` to supply those paths. The suite uses a loopback-only namespace and generates its media in the transcript directory.
+The integration suite uses the cached Linux distribution of **LMS 9.1.1**. Other versions are untested. Run `tests/run` from the checkout. It requires Python 3, Perl and the cached LMS dependencies, FFmpeg, an unchanged YeneY checkout at `b74e727` with its corresponding fixture binary and test dependencies and Linux network namespace tooling with passwordless sudo. To test another LMS release, point `EXACTPOS_LMS` to its unpacked local distribution, set `EXACTPOS_LMS_VERSION` to its version string, and run `tests/run` with that release’s Perl dependencies available. Set `EXACTPOS_BRIDGE` to select the bridge checkout. The suite uses a loopback-only namespace and generates its media in the transcript directory.
 
-Licensed under the GNU General Public License, version 2. See `LICENSE`.
+Exact Position, a plugin for Lyrion Music Server
+Copyright (C) 2026 Jaap van Vliet
+
+This program is free software; you can redistribute it and/or modify it under the terms of
+version 2 of the GNU General Public License as published by the Free Software Foundation.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+General Public License for more details.
+
+See `LICENSE` for the full licence text.

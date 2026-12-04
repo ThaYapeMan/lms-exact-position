@@ -19,6 +19,7 @@ from urllib.parse import quote, unquote
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path.home() / ".cache/yeney-test"
 LMS = Path(os.environ.get("EXACTPOS_LMS", CACHE / "real-lms-9.1.1"))
+LMS_VERSION = os.environ.get("EXACTPOS_LMS_VERSION", "9.1.1")
 WORK = Path(os.environ["EXACTPOS_TRANSCRIPT"])
 PLAYER = "02:00:00:00:15:01"
 HOST = "127.0.0.1"
@@ -136,7 +137,7 @@ def media():
     return library
 
 
-def server(resources, label, library):
+def server(resources, label, library, prepare_plugin=None):
     base = WORK / label
     base.mkdir()
     plugins = base / "cache/InstalledPlugins/Plugins"
@@ -150,6 +151,8 @@ def server(resources, label, library):
     (native / "custom-types.conf").write_text("alc m4a,mp4,m4b audio/x-m4a-lossless audio\n")
     (native / "custom-convert.conf").write_text("proxy alcx alc\nproxy mp4 alc\nalcx alc * *\n\t-\nmp4 alc * *\n\t-\n")
     shutil.copytree(ROOT / "Plugins/ExactPosition", plugins / "ExactPosition")
+    if prepare_plugin:
+        prepare_plugin(plugins / "ExactPosition" / "Plugin.pm")
     for directory in ("prefs/plugin", "playlists", "log"):
         (base / directory).mkdir(parents=True)
     (base / "prefs/server.prefs").write_text(
@@ -181,7 +184,7 @@ def server(resources, label, library):
             return None
 
     cli = wait(connect, 30)
-    equal(cli.command("version", "?", player="")[-1], "9.1.1")
+    equal(cli.command("version", "?", player="")[-1], LMS_VERSION)
     cli.command("rescan", player="")
     wait(lambda: cli.command("rescan", "?", player="")[-1] == "0"
          and cli.command("info", "total", "songs", "?", player="")[-1] == "3", 45)
@@ -350,8 +353,10 @@ def main():
         rpc = Rpc(resources)
 
         def absent():
-            equal(cli.exact(""), {"version": "1", "state": "no_player"})
-            equal(rpc.call("", "exactposition", "?")["result"], {"version": 1, "state": "no_player"})
+            expected = dict(version=1, state="no_player", lms_version=LMS_VERSION,
+                            plugin_version="0.2.0", tested=int(LMS_VERSION == "9.1.1"))
+            equal(cli.exact(""), {key: str(value) for key, value in expected.items()})
+            equal(rpc.call("", "exactposition", "?")["result"], expected)
             unknown = "02:00:00:00:15:ff"
             equal(rpc.call(unknown, "exactposition", "?")["result"]["state"], "no_player")
             equal(cli.command("exactposition", "?", player=unknown), [unknown, "exactposition", "?"])

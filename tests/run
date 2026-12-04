@@ -2,11 +2,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 if [ -z "${EXACTPOS_TRANSCRIPT:-}" ]; then
-    cache=.test-cache/exactpos-01
+    cache=.test-cache/exactpos-04
     mkdir -p "$cache"
     EXACTPOS_TRANSCRIPT=$(mktemp -d "$cache/tests.XXXXXX")
     EXACTPOS_TRANSCRIPT=$(realpath "$EXACTPOS_TRANSCRIPT")
 fi
 exec sudo -n unshare -n sh tests/suite "$(id -u)" "$(id -g)" "$HOME" "$EXACTPOS_TRANSCRIPT" \
     "${EXACTPOS_LMS:-$HOME/.cache/yeney-test/real-lms-9.1.1}" \
-    "${EXACTPOS_BRIDGE:-$(realpath "$PWD/../YeneY")}"
+    "${EXACTPOS_BRIDGE:-$(realpath "$PWD/../YeneY")}" "${EXACTPOS_LMS_VERSION:-9.1.1}"
