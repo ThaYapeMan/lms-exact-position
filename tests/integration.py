@@ -14,6 +14,7 @@ import struct
 import subprocess
 import time
 import traceback
+from zipfile import ZipFile
 from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -137,24 +138,50 @@ def media():
     return library
 
 
-def server(resources, label, library, prepare_plugin=None):
+def server(resources, label, library, prepare_plugin=None, *, install_archive=False):
     base = WORK / label
     base.mkdir()
     plugins = base / "cache/InstalledPlugins/Plugins"
     native = plugins / "NativeAlac"
     native.mkdir(parents=True)
+    # Seed an empty repository cache so the settings page works without Internet access.
+    native_module = ""
+    if install_archive:
+        native_module = "<module>Plugins::NativeAlac::Plugin</module>"
+        (native / "Plugin.pm").write_text(
+            "package Plugins::NativeAlac::Plugin;\n"
+            "use strict;\nuse warnings;\n"
+            "sub initPlugin {\n"
+            "    require Slim::Utils::Cache;\n"
+            "    Slim::Utils::Cache->new->set(\n"
+            "        'https://lms-community.github.io/lms-plugin-repository/extensions.xml_XML',\n"
+            "        { plugins => [] }, 300);\n"
+            "}\n1;\n"
+        )
     (native / "install.xml").write_text(
         "<extension><id>native-alac-fixture</id><name>Native ALAC fixture</name><version>1.0</version>"
-        "<defaultState>enabled</defaultState><targetApplication><id>Lyrion Music Server</id>"
+        f"{native_module}<defaultState>enabled</defaultState><targetApplication><id>Lyrion Music Server</id>"
         "<minVersion>9.1.1</minVersion><maxVersion>*</maxVersion></targetApplication></extension>"
     )
     (native / "custom-types.conf").write_text("alc m4a,mp4,m4b audio/x-m4a-lossless audio\n")
     (native / "custom-convert.conf").write_text("proxy alcx alc\nproxy mp4 alc\nalcx alc * *\n\t-\nmp4 alc * *\n\t-\n")
-    shutil.copytree(ROOT / "Plugins/ExactPosition", plugins / "ExactPosition")
-    if prepare_plugin:
-        prepare_plugin(plugins / "ExactPosition" / "Plugin.pm")
     for directory in ("prefs/plugin", "playlists", "log"):
         (base / directory).mkdir(parents=True)
+    source = ROOT / "Plugins/ExactPosition"
+    installed = plugins / "ExactPosition"
+    if install_archive:
+        # Start from the LMS state after a verified download, before restart.
+        archive = base / "cache/DownloadedPlugins/ExactPosition.zip"
+        archive.parent.mkdir()
+        with ZipFile(archive, "w") as package:
+            for path in sorted(source.rglob("*")):
+                if path.is_file():
+                    package.write(path, path.relative_to(source))
+        (base / "prefs/plugin/state.prefs").write_text("---\n_version: 1\nExactPosition: needs-install\n")
+    else:
+        shutil.copytree(source, installed)
+    if prepare_plugin:
+        prepare_plugin(installed / "Plugin.pm")
     (base / "prefs/server.prefs").write_text(
         f"---\naudiodir: {library}\nplaylistdir: {base / 'playlists'}\ncheckVersion: 0\n"
         "language: EN\nprioritizeNative: 1\ndisabledformats:\n"
@@ -166,12 +193,15 @@ def server(resources, label, library, prepare_plugin=None):
         str(CACHE / "real-lms-perl5/lib/perl5"), os.environ.get("PERL5LIB", "")
     ]))
     output = resources.enter_context((base / "startup.log").open("w"))
+    logging = "player.source=INFO"
+    if install_archive:
+        logging += ",server.plugins=INFO"
     process = subprocess.Popen(
         ["perl", str(LMS / "slimserver.pl"), "--prefsdir", str(base / "prefs"),
          "--cachedir", str(base / "cache"), "--logdir", str(base / "log"),
          "--httpport", str(HTTP), "--httpaddr", HOST, "--cliport", str(CLI),
          "--cliaddr", HOST, "--playeraddr", HOST, "--streamaddr", HOST,
-         "--advertiseaddr", HOST, "--norestart", "--debug=player.source=INFO"],
+         "--advertiseaddr", HOST, "--norestart", f"--debug={logging}"],
         stdout=output, stderr=subprocess.STDOUT, env=env,
     )
     resources.callback(terminate, process)
@@ -189,6 +219,65 @@ def server(resources, label, library, prepare_plugin=None):
     wait(lambda: cli.command("rescan", "?", player="")[-1] == "0"
          and cli.command("info", "total", "songs", "?", player="")[-1] == "3", 45)
     return cli, base / "log/server.log"
+
+
+def plugin_icon(resources, log):
+    base = log.parent.parent
+    installed = base / "cache/InstalledPlugins/Plugins/ExactPosition"
+    assert (installed / "install.xml").is_file(), "LMS did not extract the queued install"
+    assert not (base / "cache/DownloadedPlugins/ExactPosition.zip").exists()
+
+    connection = http.client.HTTPConnection(HOST, HTTP, timeout=30)
+    resources.callback(connection.close)
+
+    def fetch(path):
+        connection.request("GET", path)
+        response = connection.getresponse()
+        return response.status, response.headers.get_content_type(), response.read()
+
+    status, content_type, page = fetch("/settings/server/plugins.html")
+    equal((status, content_type), (200, "text/html"))
+    (WORK / "plugin-list.html").write_bytes(page)
+    row = re.search(r'<li[^>]*id="plugin-ExactPosition".*?</li>', page.decode(), re.DOTALL)
+    assert row, "Exact Position is missing from the LMS plugin list"
+    line = next(line.strip() for line in row[0].splitlines() if "<img src=" in line)
+    print(line)
+    urls = re.search(r'src="([^"]+)" srcset="([^"]+) 2x"', line)
+    assert urls, line
+    for size, url in zip((50, 100), urls.groups()):
+        equal(url, f"/plugins/ExactPosition/html/images/icon_{size}x{size}.png")
+        status, content_type, data = fetch(url)
+        equal((status, content_type), (200, "image/png"))
+        equal(data[:16], b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+        dimensions = struct.unpack(">II", data[16:24])
+        equal(dimensions, (size, size))
+        (WORK / f"icon-{size}.png").write_bytes(data)
+        pixels = subprocess.check_output(
+            ["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "png_pipe", "-i", "pipe:0",
+             "-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"], input=data,
+        )
+        equal(pixels[3], 0)
+        def pixel(x, y):
+            offset = 4 * (int(size * y) * size + int(size * x))
+            return pixels[offset:offset + 4]
+
+        navy, teal = pixel(0.5, 0.5), pixel(0.42, 0.7)
+        for actual, expected in ((navy, "12202e"), (teal, "46dcbe")):
+            # The LMS resizer can round fully opaque alpha down by one.
+            assert actual[3] >= 254, actual.hex()
+            assert all(abs(a - b) <= 2 for a, b in zip(actual, bytes.fromhex(expected))), (actual.hex(), expected)
+        print(f"GET {url} HTTP {status} {content_type} {size} x {size}, "
+              f"navy #{navy[:3].hex()}, teal #{teal[:3].hex()}, transparent corner")
+    log_lines = log.read_text().splitlines()
+    extraction = next(line for line in log_lines if "extracted ExactPosition to" in line)
+    print(extraction)
+    warnings = [
+        line for line in log_lines
+        if re.search(r"ExactPosition|Exact Position|icon_(?:50|100)x|ImageResizer", line, re.I)
+        and re.search(r"warn|error|fail", line, re.I)
+    ]
+    equal(warnings, [])
+    print("PASS LMS extracted the queued ZIP into InstalledPlugins. No icon or plugin warning/error in server.log.")
 
 
 def log_since(log, mark):
@@ -349,12 +438,13 @@ def main():
             traceback.print_exc()
 
     with ExitStack() as resources:
-        cli, log = server(resources, "with-plugin", library)
+        cli, log = server(resources, "with-plugin", library, install_archive=True)
+        case("Icon", "installed plugin list and resized pictures", lambda: plugin_icon(resources, log))
         rpc = Rpc(resources)
 
         def absent():
             expected = dict(version=1, state="no_player", lms_version=LMS_VERSION,
-                            plugin_version="0.2.0", tested=int(LMS_VERSION == "9.1.1"))
+                            plugin_version="0.2.1", tested=int(LMS_VERSION == "9.1.1"))
             equal(cli.exact(""), {key: str(value) for key, value in expected.items()})
             equal(rpc.call("", "exactposition", "?")["result"], expected)
             unknown = "02:00:00:00:15:ff"

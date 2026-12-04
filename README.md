@@ -1,4 +1,10 @@
-# Exact Position
+<h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/yeney-dark.svg">
+  <img src="docs/yeney-light.svg" alt="" width="32" height="32">
+</picture>
+Exact Position
+</h1>
 
 Exact Position is a read-only Lyrion Music Server (LMS) plugin. It reports the start offset LMS assigned to an opened playback run alongside the stored player play point and LMS's reported time.
 
@@ -97,3 +103,5 @@ even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE
 General Public License for more details.
 
 See `LICENSE` for the full licence text.
+
+The YeneY mark and name identify Jaap van Vliet’s projects.

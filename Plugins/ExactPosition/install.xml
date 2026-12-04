@@ -3,8 +3,9 @@
   <id>lms-exact-position</id>
   <name>Exact Position</name>
   <module>Plugins::ExactPosition::Plugin</module>
-  <version>0.2.0</version>
+  <version>0.2.1</version>
   <description>Read the start position LMS assigned to an opened playback run.</description>
+  <icon>plugins/ExactPosition/html/images/icon.png</icon>
   <creator>Jaap van Vliet</creator>
   <defaultState>enabled</defaultState>
   <targetApplication>
