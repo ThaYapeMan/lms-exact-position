@@ -6,7 +6,9 @@
 Exact Position
 </h1>
 
-Exact Position is a read-only Lyrion Music Server (LMS) plugin. It reports the start offset LMS assigned to an opened playback run alongside the stored player play point and LMS's reported time.
+Gives other programs the exact playback position LMS holds for each player: where the current track was started (after a seek or a resume) and how far the player has played since, as two separate figures. LMS's own interface only gives their sum, which is briefly wrong after a seek. Read-only: it adds no menu, no setting and changes nothing in LMS. Originally made for YeneY (Sonos speakers as LMS players) and LampaStream (music-reactive Philips Hue lighting).
+
+It reports the start offset LMS assigned to an opened playback run alongside the stored player play point and LMS's reported time.
 
 ## Query
 
@@ -16,7 +18,7 @@ On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.reque
 | --- | --- |
 | `version` | Response format version, integer `1`. |
 | `lms_version` | The running LMS version. Uses `unknown` if LMS does not supply a version. |
-| `plugin_version` | Exact Position version, currently `0.2.0`. |
+| `plugin_version` | Exact Position version, currently `0.2.2`. |
 | `tested` | `1` for an LMS version that passed the suite (currently 9.1.1), otherwise `0`. |
 | `state` | `no_player`, `empty` (no song in the controller queue), `stopped` (a retained song in stop mode), `loaded`, or `unsupported`. |
 | `missing` | The LMS dependency that is unavailable, raises an error or warning, or returns an unexpected value. Present for `unsupported` only. |

@@ -27,7 +27,7 @@ def prepare_plugin(plugin, startup=None):
 
 
 def expected(version=LMS_VERSION):
-    return dict(version=1, lms_version=version, plugin_version="0.2.1", tested=int(version == "9.1.1"))
+    return dict(version=1, lms_version=version, plugin_version="0.2.2", tested=int(version == "9.1.1"))
 
 
 def exact(rpc):

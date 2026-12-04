@@ -1,5 +1,6 @@
 """Exercise the plugin over CLI and JSON-RPC on an isolated LMS 9.1.1."""
 from contextlib import ExitStack
+from html import unescape
 from pathlib import Path
 import http.client
 import json
@@ -178,6 +179,9 @@ def server(resources, label, library, prepare_plugin=None, *, install_archive=Fa
                 if path.is_file():
                     package.write(path, path.relative_to(source))
         (base / "prefs/plugin/state.prefs").write_text("---\n_version: 1\nExactPosition: needs-install\n")
+        (base / "prefs/plugin/extensions.prefs").write_text(
+            "---\n_version: 4\nplugin:\n  ExactPosition: 1\n"
+        )
     else:
         shutil.copytree(source, installed)
     if prepare_plugin:
@@ -221,7 +225,7 @@ def server(resources, label, library, prepare_plugin=None, *, install_archive=Fa
     return cli, base / "log/server.log"
 
 
-def plugin_icon(resources, log):
+def installed_plugin_entry(resources, log):
     base = log.parent.parent
     installed = base / "cache/InstalledPlugins/Plugins/ExactPosition"
     assert (installed / "install.xml").is_file(), "LMS did not extract the queued install"
@@ -240,6 +244,18 @@ def plugin_icon(resources, log):
     (WORK / "plugin-list.html").write_bytes(page)
     row = re.search(r'<li[^>]*id="plugin-ExactPosition".*?</li>', page.decode(), re.DOTALL)
     assert row, "Exact Position is missing from the LMS plugin list"
+    assert "Exact Position (v0.2.2)" in row[0]
+    description = re.search(r'<div class="pluginDesc">[ \t]*\n([^\r\n]+)\n[ \t]*</div>', row[0])
+    assert description, "The installed plugin description must occupy one line"
+    rendered = unescape(description[1].strip())
+    equal(rendered, (
+        "Gives other programs the exact playback position LMS holds for each player: where the current "
+        "track was started (after a seek or a resume) and how far the player has played since, as two "
+        "separate figures. LMS's own interface only gives their sum, which is briefly wrong after a seek. "
+        "Read-only: it adds no menu, no setting and changes nothing in LMS. Originally made for YeneY "
+        "(Sonos speakers as LMS players) and LampaStream (music-reactive Philips Hue lighting)."
+    ))
+    print(f"Installed plugin description: {rendered}")
     line = next(line.strip() for line in row[0].splitlines() if "<img src=" in line)
     print(line)
     urls = re.search(r'src="([^"]+)" srcset="([^"]+) 2x"', line)
@@ -271,12 +287,14 @@ def plugin_icon(resources, log):
     log_lines = log.read_text().splitlines()
     extraction = next(line for line in log_lines if "extracted ExactPosition to" in line)
     print(extraction)
+    startup_lines = (base / "startup.log").read_text().splitlines()
     warnings = [
-        line for line in log_lines
+        line for line in log_lines + startup_lines
         if re.search(r"ExactPosition|Exact Position|icon_(?:50|100)x|ImageResizer", line, re.I)
         and re.search(r"warn|error|fail", line, re.I)
     ]
     equal(warnings, [])
+    assert not any("scheduling uninstall of ExactPosition" in line for line in log_lines)
     print("PASS LMS extracted the queued ZIP into InstalledPlugins. No icon or plugin warning/error in server.log.")
 
 
@@ -439,12 +457,13 @@ def main():
 
     with ExitStack() as resources:
         cli, log = server(resources, "with-plugin", library, install_archive=True)
-        case("Icon", "installed plugin list and resized pictures", lambda: plugin_icon(resources, log))
+        case("Installed plugin", "description and resized pictures",
+             lambda: installed_plugin_entry(resources, log))
         rpc = Rpc(resources)
 
         def absent():
             expected = dict(version=1, state="no_player", lms_version=LMS_VERSION,
-                            plugin_version="0.2.1", tested=int(LMS_VERSION == "9.1.1"))
+                            plugin_version="0.2.2", tested=int(LMS_VERSION == "9.1.1"))
             equal(cli.exact(""), {key: str(value) for key, value in expected.items()})
             equal(rpc.call("", "exactposition", "?")["result"], expected)
             unknown = "02:00:00:00:15:ff"
