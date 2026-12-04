@@ -96,6 +96,7 @@ class ScriptedPlayer:
         self.tick += 10
         self.send(b"STAT", struct.pack("!4sBBBIIIIHIIIIHIIH", event, 0, 0, 0, 65536, 0, 0,
                                      0, 0, self.tick, 65536, 0, elapsed // 1000, 0, elapsed, 0, 0))
+        return self.tick
 
     def stream(self, command=b"s"):
         deadline = time.monotonic() + 5
@@ -244,7 +245,7 @@ def installed_plugin_entry(resources, log):
     (WORK / "plugin-list.html").write_bytes(page)
     row = re.search(r'<li[^>]*id="plugin-ExactPosition".*?</li>', page.decode(), re.DOTALL)
     assert row, "Exact Position is missing from the LMS plugin list"
-    assert "Exact Position (v0.2.2)" in row[0]
+    assert "Exact Position (v0.3.0)" in row[0]
     description = re.search(r'<div class="pluginDesc">[ \t]*\n([^\r\n]+)\n[ \t]*</div>', row[0])
     assert description, "The installed plugin description must occupy one line"
     rendered = unescape(description[1].strip())
@@ -344,6 +345,55 @@ def seek(cli, scripted, log, target, codec):
     # retain more digits than that log for an arithmetic seek target.
     equal(float(format(float(answer["start_s"]), ".15g")), expected)
     return answer, expected
+
+
+def connected_reports(cli, rpc, scripted, log, library):
+    def exact():
+        return rpc.call(PLAYER, "exactposition", "?")["result"]
+
+    def report():
+        tick = scripted.stat(b"STMc")
+        # Wait on the independently stored raw STAT point before checking STMc's value.
+        answer = wait(lambda: row if (row := exact()).get("jiffies_ms") == tick else None)
+        return tick, answer
+
+    cli.command("stop")
+    load(cli, library, "first.flac")
+    scripted.stream()
+    wait(lambda: opened(cli))
+    held = exact()
+    equal((held["version"], held["opened"], held["start_s"]), (2, 1, "0"))
+    assert "connected_jiffies_ms" not in held, held
+    print(f"Connected 1 PASS held STMc, opened={held['opened']} start_s={held['start_s']}, field absent")
+
+    first_tick, first = report()
+    equal(first.get("connected_jiffies_ms"), first_tick)
+    print(f"Connected 2 PASS start_s={first['start_s']} sent={first_tick} ms "
+          f"stored={first['connected_jiffies_ms']} ms")
+    (WORK / "connected-answers.json").write_text(json.dumps(dict(held=held, reported=first), indent=2))
+    scripted.stat(b"STMs")
+    wait(lambda: cli.exact().get("waitingtoplay") == "0")
+
+    second_held, _ = seek(cli, scripted, log, "12", "flc")
+    assert "connected_jiffies_ms" not in second_held, second_held
+    second_tick, second = report()
+    equal((second["start_s"], second.get("connected_jiffies_ms")), ("12", second_tick))
+    equal(second["track_id"], first["track_id"])
+    print(f"Connected 3 PASS first start_s={first['start_s']} stored={first_tick} ms, "
+          f"second start_s={second['start_s']} sent={second_tick} ms stored={second['connected_jiffies_ms']} ms")
+    scripted.stat(b"STMs")
+    wait(lambda: cli.exact().get("waitingtoplay") == "0")
+
+    a, _ = seek(cli, scripted, log, "18", "flc")
+    assert "connected_jiffies_ms" not in a, a
+    # Hold the reply to A until the fixture has received B's start.
+    b, _ = seek(cli, scripted, log, "24", "flc")
+    assert "connected_jiffies_ms" not in b, b
+    a_tick, late = report()
+    print(f"Connected 4 observed A start_s={a['start_s']}, B start_s={b['start_s']}, "
+          f"late A sent={a_tick} ms, answer start_s={late['start_s']} "
+          f"stored={late.get('connected_jiffies_ms', 'absent')} ms")
+    (WORK / "connected-late.json").write_text(json.dumps(late, indent=2))
 
 
 def percentiles(values):
@@ -462,8 +512,8 @@ def main():
         rpc = Rpc(resources)
 
         def absent():
-            expected = dict(version=1, state="no_player", lms_version=LMS_VERSION,
-                            plugin_version="0.2.2", tested=int(LMS_VERSION == "9.1.1"))
+            expected = dict(version=2, state="no_player", lms_version=LMS_VERSION,
+                            plugin_version="0.3.0", tested=int(LMS_VERSION == "9.1.1"))
             equal(cli.exact(""), {key: str(value) for key, value in expected.items()})
             equal(rpc.call("", "exactposition", "?")["result"], expected)
             unknown = "02:00:00:00:15:ff"
@@ -547,6 +597,8 @@ def main():
             (WORK / "T9.json").write_text(json.dumps(values))
             print(f"T9 PASS 1000 CLI round trips, median/p95/max {median:.3f}/{p95:.3f}/{maximum:.3f} ms")
 
+        case("Connected", "connected report clock and late report",
+             lambda: connected_reports(cli, rpc, scripted, log, library))
         case("T1", "absolute seeks", t1)
         case("T2", "relative seek", t2)
         case("T3/T4", "clamp and contamination", t3_t4)

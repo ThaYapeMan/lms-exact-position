@@ -6,7 +6,7 @@ from integration import LMS_VERSION, PLAYER, ROOT, WORK, Rpc, ScriptedPlayer, eq
 
 DEPENDENCIES = {
     "Slim::Control::Request": "client",
-    "Slim::Player::Client": "controller id isPlaying",
+    "Slim::Player::Client": "controller id isPlaying streamStartTimestamp",
     "Slim::Player::Player": "isPlayer",
     "Slim::Player::StreamingController": "playingSong streamingSong songStreamController master isPaused isStopped",
     "Slim::Player::Song": "status startOffset duration index track "
@@ -27,7 +27,7 @@ def prepare_plugin(plugin, startup=None):
 
 
 def expected(version=LMS_VERSION):
-    return dict(version=1, lms_version=version, plugin_version="0.2.2", tested=int(version == "9.1.1"))
+    return dict(version=2, lms_version=version, plugin_version="0.3.0", tested=int(version == "9.1.1"))
 
 
 def exact(rpc):
@@ -85,7 +85,8 @@ def main():
             cases.extend((f"status:{field}", f"Slim::Networking::Slimproto::status.{field}")
                          for field in ("jiffies", "elapsed_milliseconds"))
             cases.extend([("mode:warning", "Slim::Player::Source::playmode"),
-                          ("offset:malformed", "Slim::Player::Song::startOffset")])
+                          ("offset:malformed", "Slim::Player::Song::startOffset"),
+                          ("connected:malformed", "Slim::Player::Client::streamStartTimestamp")])
             for index, (injection, missing) in enumerate(cases):
                 fault.write_text(injection + "\n")
                 answer = unsupported(rpc, missing)
@@ -104,6 +105,7 @@ def main():
         startup_cases = [
             ("missing-version", "main::VERSION", "unknown"),
             ("missing-offset", "Slim::Player::Song::startOffset", LMS_VERSION),
+            ("missing-connected", "Slim::Player::Client::streamStartTimestamp", LMS_VERSION),
             ("new-version", "version:10.0.0", "10.0.0"),
         ]
         for label, injection, version in startup_cases:

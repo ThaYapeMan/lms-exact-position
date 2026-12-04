@@ -16,9 +16,9 @@ On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.reque
 
 | Field | Meaning |
 | --- | --- |
-| `version` | Response format version, integer `1`. |
+| `version` | Response format version, integer `2`. Format 2 adds `connected_jiffies_ms` to format 1. |
 | `lms_version` | The running LMS version. Uses `unknown` if LMS does not supply a version. |
-| `plugin_version` | Exact Position version, currently `0.2.2`. |
+| `plugin_version` | Exact Position version, currently `0.3.0`. |
 | `tested` | `1` for an LMS version that passed the suite (currently 9.1.1), otherwise `0`. |
 | `state` | `no_player`, `empty` (no song in the controller queue), `stopped` (a retained song in stop mode), `loaded`, or `unsupported`. |
 | `missing` | The LMS dependency that is unavailable, raises an error or warning, or returns an unexpected value. Present for `unsupported` only. |
@@ -31,6 +31,7 @@ On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.reque
 | `received_s` | LMS heartbeat timestamp, Unix seconds as decimal text. LMS updates it on accepted status and on player connection. |
 | `opened` | `1` when LMS shows an opened playing run, otherwise `0`. Present when there is a playing song object. |
 | `start_s` | That song's LMS start offset in seconds, as decimal text, with no plugin rounding or duration cap. Present only when `opened=1`. |
+| `connected_jiffies_ms` | Player clock reading in milliseconds from the connected report LMS has stored for its latest start sent to this player. Absent while LMS has no connected report for that start. |
 | `index` | Zero-based LMS playlist index of the playing song. |
 | `track_id` | LMS database ID for the playlist track, when available. |
 | `url` | LMS URL of the playlist track. |
@@ -50,9 +51,9 @@ On LMS 9.1.1 and later, Exact Position is eligible to load. On an untested versi
 - **Closed during a reopen.** When LMS closes the stream after a seek during pause, `opened=0` and `start_s` is omitted.
 - **Open again.** Once LMS reopens the song on resume, `opened=1` and `start_s` is the offset of the reopened run.
 
-Format version 1 carries no run identity because LMS exposes no guaranteed per-open identifier. Assigning one in the plugin would require observing opens and retaining state.
+The song fields `index`, `track_id` and `url` name the song. For an opened run, read `connected_jiffies_ms` together with those fields and `start_s`. The clock reading belongs to the addressed player. If LMS starts streaming the next song ahead of playback, the stored reading follows that latest start while the playing fields can still describe the earlier song.
 
-The song fields `index`, `track_id` and `url` name the song. Callers that need to associate an answer with a particular run do so by timing their query.
+On the same track, the clock reading identifies the start except when two starts are closer together than the time a connected report takes to arrive. In that case LMS can pair the earlier start's clock reading with the later start's offset.
 
 Raw status can still describe a previous run. For synchronized players, LMS's reported time uses the group master's clock, while the raw fields describe the addressed player.
 
@@ -74,6 +75,7 @@ The handler reads LMS playback and playlist state. When a query names a player, 
 | `Slim::Utils::Log` | `addLogCategory`, logger `warn` | Register the category and log the first compatibility problem. |
 | `Slim::Player::Player` | `isPlayer` | Distinguish an LMS player from other clients. |
 | `Slim::Player::Client` | `controller`, `id`, `isPlaying` | Read the playback controller, look up the player's heartbeat, and detect waiting to play. |
+| `Slim::Player::Client` | `streamStartTimestamp` | Read the addressed player's stored connected-report clock reading. |
 | `Slim::Player::StreamingController` | `playingSong`, `streamingSong`, `songStreamController`, `master`, `isPaused`, `isStopped` | Use read accessors for the song queue, installed stream controller, sync master, and clock fallback conditions. |
 | `Slim::Player::Source` | `playmode`, `songTime` | Read LMS's normal mode and elapsed time. The mode query supplies only the player argument. |
 | `Slim::Player::Squeezebox2` | Player class, `songElapsedSeconds` | Identify the family whose clock read can create a play-point entry. Before its first stored play point, use the open offset or zero, with LMS's duration cap, while the controller is neither paused nor stopped. |

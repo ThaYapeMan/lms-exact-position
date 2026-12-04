@@ -48,6 +48,10 @@ sub fixture_without_members {
             local *Slim::Player::Song::startOffset = sub { return 'invalid' };
             return $callback->(@args);
         }
+        if ($symbol eq 'connected:malformed') {
+            local *Slim::Player::Client::streamStartTimestamp = sub { return 'invalid' };
+            return $callback->(@args);
+        }
         require Slim::Player::Song if $file eq 'startup-fault' && $symbol eq 'Slim::Player::Song::startOffset';
         my @members = ($symbol);
         if ($symbol =~ /\ASlim::Schema::Track::(id|url)\z/) {

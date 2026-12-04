@@ -18,7 +18,7 @@ use POSIX qw(isfinite);
 use Scalar::Util qw(blessed looks_like_number refaddr);
 use Slim::Utils::Log ();
 
-use constant PLUGIN_VERSION => '0.2.2';
+use constant PLUGIN_VERSION => '0.3.0';
 my %tested = ('9.1.1' => 1);
 my ($log, $startup_problem, $reported, $lms_version);
 
@@ -35,7 +35,7 @@ my @statuses = qw(STATUS_READY STATUS_STREAMING STATUS_PLAYING STATUS_FAILED STA
 
 my %methods = (
     'Slim::Control::Request' => [qw(client)],
-    $client => [qw(controller id isPlaying)],
+    $client => [qw(controller id isPlaying streamStartTimestamp)],
     $player_class => [qw(isPlayer)],
     $controller_class => [qw(playingSong streamingSong songStreamController master isPaused isStopped)],
     $song_class => [qw(status startOffset duration index track)],
@@ -113,7 +113,7 @@ sub query {
         $fields = { state => 'unsupported', missing => $problem };
     }
     my %result = (
-        version => 1,
+        version => 2,
         lms_version => $lms_version // 'unknown',
         plugin_version => PLUGIN_VERSION,
         tested => $tested{$lms_version // ''} // 0,
@@ -244,6 +244,9 @@ sub snapshot {
             song_fields(\%fields, 'streaming_', $streaming, $stream, $mode, \%status_codes);
         }
     }
+    my $connected = method($client, 'streamStartTimestamp', $player, \&optional_number);
+    $fields{connected_jiffies_ms} = 0 + $connected if defined $connected;
+
     my $time;
     my $squeezebox_clock = UNIVERSAL::isa($master, $squeezebox2);
     function_code($squeezebox2, 'songElapsedSeconds');
