@@ -3,8 +3,8 @@
   <id>lms-exact-position</id>
   <name>Exact Position</name>
   <module>Plugins::ExactPosition::Plugin</module>
-  <version>0.3.0</version>
-  <description>Gives other programs the exact playback position LMS holds for each player: where the current track was started (after a seek or a resume) and how far the player has played since, as two separate figures. LMS's own interface only gives their sum, which is briefly wrong after a seek. Read-only: it adds no menu, no setting and changes nothing in LMS. Originally made for YeneY (Sonos speakers as LMS players) and LampaStream (music-reactive Philips Hue lighting).</description>
+  <version>0.3.1</version>
+  <description>Gives the exact playback position LMS holds for each player: where the current track was started and how far the player has played since, as two separate figures. LMS itself only gives their sum, which is briefly wrong after a seek. Read-only: changes nothing in LMS. Originally made for YeneY (Sonos speakers as LMS players) and LampaStream (music-reactive Philips Hue lighting).</description>
   <icon>plugins/ExactPosition/html/images/icon.png</icon>
   <creator>Jaap van Vliet</creator>
   <defaultState>enabled</defaultState>

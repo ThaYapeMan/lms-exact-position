@@ -1,4 +1,4 @@
-# Exact Position
+# Rules for changes
 
 - Keep the plugin read-only. Add no commands, settings, notifications, retained data, or periodic work.
 - Change the query contract only with a new format version.

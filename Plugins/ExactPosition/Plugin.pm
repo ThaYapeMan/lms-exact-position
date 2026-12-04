@@ -18,7 +18,7 @@ use POSIX qw(isfinite);
 use Scalar::Util qw(blessed looks_like_number refaddr);
 use Slim::Utils::Log ();
 
-use constant PLUGIN_VERSION => '0.3.0';
+use constant PLUGIN_VERSION => '0.3.1';
 my %tested = ('9.1.1' => 1);
 my ($log, $startup_problem, $reported, $lms_version);
 

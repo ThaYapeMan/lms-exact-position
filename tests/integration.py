@@ -245,16 +245,16 @@ def installed_plugin_entry(resources, log):
     (WORK / "plugin-list.html").write_bytes(page)
     row = re.search(r'<li[^>]*id="plugin-ExactPosition".*?</li>', page.decode(), re.DOTALL)
     assert row, "Exact Position is missing from the LMS plugin list"
-    assert "Exact Position (v0.3.0)" in row[0]
+    assert "Exact Position (v0.3.1)" in row[0]
     description = re.search(r'<div class="pluginDesc">[ \t]*\n([^\r\n]+)\n[ \t]*</div>', row[0])
     assert description, "The installed plugin description must occupy one line"
     rendered = unescape(description[1].strip())
     equal(rendered, (
-        "Gives other programs the exact playback position LMS holds for each player: where the current "
-        "track was started (after a seek or a resume) and how far the player has played since, as two "
-        "separate figures. LMS's own interface only gives their sum, which is briefly wrong after a seek. "
-        "Read-only: it adds no menu, no setting and changes nothing in LMS. Originally made for YeneY "
-        "(Sonos speakers as LMS players) and LampaStream (music-reactive Philips Hue lighting)."
+        "Gives the exact playback position LMS holds for each player: where the current track was "
+        "started and how far the player has played since, as two separate figures. LMS itself only "
+        "gives their sum, which is briefly wrong after a seek. Read-only: changes nothing in LMS. "
+        "Originally made for YeneY (Sonos speakers as LMS players) and LampaStream (music-reactive "
+        "Philips Hue lighting)."
     ))
     print(f"Installed plugin description: {rendered}")
     line = next(line.strip() for line in row[0].splitlines() if "<img src=" in line)
@@ -513,7 +513,7 @@ def main():
 
         def absent():
             expected = dict(version=2, state="no_player", lms_version=LMS_VERSION,
-                            plugin_version="0.3.0", tested=int(LMS_VERSION == "9.1.1"))
+                            plugin_version="0.3.1", tested=int(LMS_VERSION == "9.1.1"))
             equal(cli.exact(""), {key: str(value) for key, value in expected.items()})
             equal(rpc.call("", "exactposition", "?")["result"], expected)
             unknown = "02:00:00:00:15:ff"
