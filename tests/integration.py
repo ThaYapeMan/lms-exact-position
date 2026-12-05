@@ -15,7 +15,6 @@ import struct
 import subprocess
 import time
 import traceback
-from zipfile import ZipFile
 from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -140,7 +139,7 @@ def media():
     return library
 
 
-def server(resources, label, library, prepare_plugin=None, *, install_archive=False):
+def server(resources, label, library, prepare_plugin=None, *, repository_install=False):
     base = WORK / label
     base.mkdir()
     plugins = base / "cache/InstalledPlugins/Plugins"
@@ -148,7 +147,7 @@ def server(resources, label, library, prepare_plugin=None, *, install_archive=Fa
     native.mkdir(parents=True)
     # Seed an empty repository cache so the settings page works without Internet access.
     native_module = ""
-    if install_archive:
+    if repository_install:
         native_module = "<module>Plugins::NativeAlac::Plugin</module>"
         (native / "Plugin.pm").write_text(
             "package Plugins::NativeAlac::Plugin;\n"
@@ -171,35 +170,28 @@ def server(resources, label, library, prepare_plugin=None, *, install_archive=Fa
         (base / directory).mkdir(parents=True)
     source = ROOT / "Plugins/ExactPosition"
     installed = plugins / "ExactPosition"
-    if install_archive:
-        # Start from the LMS state after a verified download, before restart.
-        archive = base / "cache/DownloadedPlugins/ExactPosition.zip"
-        archive.parent.mkdir()
-        with ZipFile(archive, "w") as package:
-            for path in sorted(source.rglob("*")):
-                if path.is_file():
-                    package.write(path, path.relative_to(source))
-        (base / "prefs/plugin/state.prefs").write_text("---\n_version: 1\nExactPosition: needs-install\n")
-        (base / "prefs/plugin/extensions.prefs").write_text(
-            "---\n_version: 4\nplugin:\n  ExactPosition: 1\n"
-        )
-    else:
+    if not repository_install:
         shutil.copytree(source, installed)
     if prepare_plugin:
         prepare_plugin(installed / "Plugin.pm")
     (base / "prefs/server.prefs").write_text(
         f"---\naudiodir: {library}\nplaylistdir: {base / 'playlists'}\ncheckVersion: 0\n"
-        "language: EN\nprioritizeNative: 1\ndisabledformats:\n"
+        + ("wizardDone: 1\n" if repository_install else "")
+        + "language: EN\nprioritizeNative: 1\ndisabledformats:\n"
         + "".join(f"  - {source}-{dest}-*-*\n" for source in ("alc", "alcx", "mp4")
                   for dest in ("flc", "pcm", "mp3", "aac"))
     )
     (base / "prefs/plugin/cli.prefs").write_text(f"---\ncliport: {CLI}\n_version: 1\n")
+    return start_server(resources, base, repository_install=repository_install)
+
+
+def start_server(resources, base, *, repository_install=True):
     env = dict(os.environ, PERL5LIB=os.pathsep.join([
         str(CACHE / "real-lms-perl5/lib/perl5"), os.environ.get("PERL5LIB", "")
     ]))
-    output = resources.enter_context((base / "startup.log").open("w"))
+    output = resources.enter_context((base / "startup.log").open("a"))
     logging = "player.source=INFO"
-    if install_archive:
+    if repository_install:
         logging += ",server.plugins=INFO"
     process = subprocess.Popen(
         ["perl", str(LMS / "slimserver.pl"), "--prefsdir", str(base / "prefs"),
@@ -245,7 +237,7 @@ def installed_plugin_entry(resources, log):
     (WORK / "plugin-list.html").write_bytes(page)
     row = re.search(r'<li[^>]*id="plugin-ExactPosition".*?</li>', page.decode(), re.DOTALL)
     assert row, "Exact Position is missing from the LMS plugin list"
-    assert "Exact Position (v0.3.1)" in row[0]
+    assert "Exact Position (v0.3.2)" in row[0]
     description = re.search(r'<div class="pluginDesc">[ \t]*\n([^\r\n]+)\n[ \t]*</div>', row[0])
     assert description, "The installed plugin description must occupy one line"
     rendered = unescape(description[1].strip())
@@ -257,12 +249,10 @@ def installed_plugin_entry(resources, log):
         "Philips Hue lighting)."
     ))
     print(f"Installed plugin description: {rendered}")
-    line = next(line.strip() for line in row[0].splitlines() if "<img src=" in line)
-    print(line)
-    urls = re.search(r'src="([^"]+)" srcset="([^"]+) 2x"', line)
-    assert urls, line
-    for size, url in zip((50, 100), urls.groups()):
-        equal(url, f"/plugins/ExactPosition/html/images/icon_{size}x{size}.png")
+    # The installed archive must also have a local picture, independent of the listing.
+    assert (installed / "HTML/EN/plugins/ExactPosition/html/images/icon.png").is_file()
+    for size in (50, 100):
+        url = f"/plugins/ExactPosition/html/images/icon_{size}x{size}.png"
         status, content_type, data = fetch(url)
         equal((status, content_type), (200, "image/png"))
         equal(data[:16], b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
@@ -506,14 +496,12 @@ def main():
             traceback.print_exc()
 
     with ExitStack() as resources:
-        cli, log = server(resources, "with-plugin", library, install_archive=True)
-        case("Installed plugin", "description and resized pictures",
-             lambda: installed_plugin_entry(resources, log))
+        cli, log = server(resources, "with-plugin", library)
         rpc = Rpc(resources)
 
         def absent():
             expected = dict(version=2, state="no_player", lms_version=LMS_VERSION,
-                            plugin_version="0.3.1", tested=int(LMS_VERSION == "9.1.1"))
+                            plugin_version="0.3.2", tested=int(LMS_VERSION == "9.1.1"))
             equal(cli.exact(""), {key: str(value) for key, value in expected.items()})
             equal(rpc.call("", "exactposition", "?")["result"], expected)
             unknown = "02:00:00:00:15:ff"

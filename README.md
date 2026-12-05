@@ -10,6 +10,42 @@ Gives the exact playback position LMS holds for each player: where the current t
 
 It reports the start offset LMS assigned to an opened playback run alongside the stored player play point and LMS's reported time.
 
+## Who it is for
+
+If you use [YeneY](https://github.com/ThaYapeMan/YeneY) with your Sonos speakers,
+install Exact Position and you're done. LampaStream does not use it yet.
+If you're writing a program that needs the playback position, see [Query](#query).
+
+## Installing
+
+1. Open LMS **Settings**, go to **Manage Plugins** and find **Additional
+   Repositories**. Paste this address into an empty box and click **Apply**.
+
+   ```text
+   https://raw.githubusercontent.com/ThaYapeMan/lms-exact-position/main/repo.xml
+   ```
+
+2. Tick **Exact Position** in the list and click **Apply**. Accept the
+   third-party plugin prompt and restart LMS when prompted.
+
+To check the installation, send `exactposition ?` over the LMS command-line
+interface. Here is the reply from LMS 9.1.1 when no player is specified.
+
+```text
+exactposition lms_version:9.1.1 plugin_version:0.3.2 state:no_player tested:1 version:2
+```
+
+LMS offers new versions under **Manage Plugins**. Apply the update and restart
+LMS. To remove the plugin, untick **Exact Position**, click **Apply** and
+restart LMS.
+
+## Installing by hand
+
+On LMS 9.1.1 installed from the Debian package, place the folder
+`Plugins/ExactPosition` at `/usr/share/squeezeboxserver/Plugins/ExactPosition`
+and restart the `lyrionmusicserver` service. Keep just one copy installed so
+LMS has a single copy to load.
+
 ## Query
 
 On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.request` with `["<playerid>", ["exactposition", "?"]]` as its parameters. CLI values are URL-escaped `key:value` tokens. JSON-RPC returns the fields in `result`. Optional fields are omitted when unavailable.
@@ -18,7 +54,7 @@ On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.reque
 | --- | --- |
 | `version` | Response format version, integer `2`. Format 2 adds `connected_jiffies_ms` to format 1. |
 | `lms_version` | The running LMS version. Uses `unknown` if LMS does not supply a version. |
-| `plugin_version` | Exact Position version, currently `0.3.1`. |
+| `plugin_version` | Exact Position version, currently `0.3.2`. |
 | `tested` | `1` for an LMS version that passed the suite (currently 9.1.1), otherwise `0`. |
 | `state` | `no_player`, `empty` (no song in the controller queue), `stopped` (a retained song in stop mode), `loaded`, or `unsupported`. |
 | `missing` | The LMS dependency that is unavailable, raises an error or warning, or returns an unexpected value. Present for `unsupported` only. |
@@ -86,15 +122,9 @@ The handler reads LMS playback and playlist state. When a query names a player, 
 
 The LMS plugin loader, request registration, response delivery and logger are the host APIs for these checks. A host that removes registration or response delivery cannot carry a compatibility answer through this query.
 
-## Install or remove by hand
-
-Stop LMS. Copy the repository's `Plugins/ExactPosition` directory to the LMS cache directory under `InstalledPlugins/Plugins/ExactPosition`. It must contain `Plugin.pm` and `install.xml`. Restart LMS and check that Exact Position is enabled on the Plugins page.
-
-To remove it, stop LMS, delete that `ExactPosition` directory and restart LMS.
-
 ## Tests and licence
 
-The integration suite uses the cached Linux distribution of **LMS 9.1.1**. Other versions are untested. Run `tests/run` from the checkout. It requires Python 3, Perl and the cached LMS dependencies, FFmpeg, an unchanged YeneY checkout at `b74e727` with its corresponding fixture binary and test dependencies and Linux network namespace tooling with passwordless sudo. To test another LMS release, point `EXACTPOS_LMS` to its unpacked local distribution, set `EXACTPOS_LMS_VERSION` to its version string, and run `tests/run` with that release’s Perl dependencies available. Set `EXACTPOS_BRIDGE` to select the bridge checkout. The suite uses a loopback-only namespace and generates its media in the transcript directory.
+The integration suite uses the cached Linux distribution of **LMS 9.1.1**. Other versions are untested. Run `tests/run` from the checkout. It requires Python 3, Perl and the cached LMS dependencies, FFmpeg, a YeneY checkout with the Exact Position test fixture hooks, its corresponding built binary and test dependencies, and Linux network namespace tooling with passwordless sudo. To test another LMS release, point `EXACTPOS_LMS` to its unpacked local distribution, set `EXACTPOS_LMS_VERSION` to its version string, and run `tests/run` with that release’s Perl dependencies available. Set `EXACTPOS_BRIDGE` to select the bridge checkout. The suite uses a loopback-only namespace and generates its media in the transcript directory.
 
 Exact Position, a plugin for Lyrion Music Server
 Copyright (C) 2026 Jaap van Vliet

@@ -8,7 +8,6 @@ import shutil
 import subprocess
 import sys
 import time
-import types
 
 from integration import Client, LMS, LMS_VERSION, ROOT, WORK, equal, percentiles, truth
 
@@ -108,29 +107,15 @@ def main():
     source = FIXTURE.read_text()
     source = replace_once(source, "cli('version ?')[-1]=='9.1.1'",
                           f"cli('version ?')[-1]=={LMS_VERSION!r}")
-    source = replace_once(source, "    tap=Tap()\n", "")
-    source = source.replace("f'--server=127.0.0.1:{tap.port}'", "'--server=127.0.0.1:3483'")
-    source = replace_once(source, "install()\nperl_env", "install()\ninstall_plugin(base)\nperl_env")
-    begin = source.index("    wait(lambda:any(r['op']=='HELO'")
-    end = source.index("    if nav_media:", begin)
-    source = source[:begin] + """    identities = []
-    def direct_identity():
-        identities[:] = [field[9:] for field in cli('players 0 10') if field.startswith('playerid:')]
-        return len(identities) == 1
-    wait(direct_identity, 10, 'direct player registration')
-    mac = identities[0]
-    wait(lambda: cli('connected ?', mac)[-1] == '1', 10, 'direct player connected')
-""" + source[end:]
-    begin = source.index("    if nav_media:\n        def native_alac_wire")
-    end = source.index("    (base/'owner-cli.json')", begin)
-    source = source[:begin] + source[end:]
-    nav = types.ModuleType("navigation_invariants_real_lms")
-    nav.run = measure
-    sys.modules[nav.__name__] = nav
     sys.path.insert(0, str(FIXTURE.parent))
     exec(compile(source, str(FIXTURE), "exec"), {
-        "__file__": str(FIXTURE), "__name__": "__main__", "install_plugin": install_plugin,
+        "__file__": str(FIXTURE),
+        "__name__": "__main__",
+        "setup_exact_position": install_plugin,
+        "exact_position_scenario": measure,
+        "direct_slimproto": True,
     })
+
 
 
 if __name__ == "__main__":
