@@ -34,7 +34,7 @@ def release(files):
                            maxTarget=metadata.findtext("targetApplication/maxVersion"))
     ET.SubElement(plugin, "title", lang="EN").text = metadata.findtext("name")
     ET.SubElement(plugin, "desc", lang="EN").text = metadata.findtext("description")
-    ET.SubElement(plugin, "changes", lang="EN").text = "Install Exact Position from the LMS Plugins page."
+    ET.SubElement(plugin, "changes", lang="EN").text = "Adds a link to the plugin's page in LMS's plugin list."
     ET.SubElement(plugin, "creator").text = metadata.findtext("creator")
     ET.SubElement(plugin, "category").text = "tools"
     ET.SubElement(plugin, "link").text = PROJECT

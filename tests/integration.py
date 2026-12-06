@@ -237,7 +237,7 @@ def installed_plugin_entry(resources, log):
     (WORK / "plugin-list.html").write_bytes(page)
     row = re.search(r'<li[^>]*id="plugin-ExactPosition".*?</li>', page.decode(), re.DOTALL)
     assert row, "Exact Position is missing from the LMS plugin list"
-    assert "Exact Position (v0.3.2)" in row[0]
+    assert "Exact Position (v0.3.3)" in row[0]
     description = re.search(r'<div class="pluginDesc">[ \t]*\n([^\r\n]+)\n[ \t]*</div>', row[0])
     assert description, "The installed plugin description must occupy one line"
     rendered = unescape(description[1].strip())
@@ -249,6 +249,15 @@ def installed_plugin_entry(resources, log):
         "Philips Hue lighting)."
     ))
     print(f"Installed plugin description: {rendered}")
+    assert 'Jaap van Vliet' in row[0]
+    picture = re.search(r'<img src="([^"]+)"', row[0])
+    assert picture, row[0]
+    assert re.search(r'/ExactPosition/html/images/icon(?:_50x50)?\.png(?:/|$)',
+                     unquote(unescape(picture[1]))), picture[1]
+    link = re.search(r'<a href="([^"]+)" target="plugin_desc">More Info</a>', row[0])
+    assert link, row[0]
+    equal(unescape(link[1]), "https://github.com/ThaYapeMan/lms-exact-position")
+    print(f"PASS installed plugin list: {link[0]}")
     # The installed archive must also have a local picture, independent of the listing.
     assert (installed / "HTML/EN/plugins/ExactPosition/html/images/icon.png").is_file()
     for size in (50, 100):
@@ -501,7 +510,7 @@ def main():
 
         def absent():
             expected = dict(version=2, state="no_player", lms_version=LMS_VERSION,
-                            plugin_version="0.3.2", tested=int(LMS_VERSION == "9.1.1"))
+                            plugin_version="0.3.3", tested=int(LMS_VERSION == "9.1.1"))
             equal(cli.exact(""), {key: str(value) for key, value in expected.items()})
             equal(rpc.call("", "exactposition", "?")["result"], expected)
             unknown = "02:00:00:00:15:ff"

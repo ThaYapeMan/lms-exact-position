@@ -8,8 +8,6 @@ Exact Position
 
 Gives the exact playback position LMS holds for each player: where the current track was started and how far the player has played since, as two separate figures. LMS itself only gives their sum, which is briefly wrong after a seek. Read-only: changes nothing in LMS. Originally made for YeneY (Sonos speakers as LMS players) and LampaStream (music-reactive Philips Hue lighting).
 
-It reports the start offset LMS assigned to an opened playback run alongside the stored player play point and LMS's reported time.
-
 ## Who it is for
 
 If you use [YeneY](https://github.com/ThaYapeMan/YeneY) with your Sonos speakers,
@@ -32,7 +30,7 @@ To check the installation, send `exactposition ?` over the LMS command-line
 interface. Here is the reply from LMS 9.1.1 when no player is specified.
 
 ```text
-exactposition lms_version:9.1.1 plugin_version:0.3.2 state:no_player tested:1 version:2
+exactposition lms_version:9.1.1 plugin_version:0.3.3 state:no_player tested:1 version:2
 ```
 
 LMS offers new versions under **Manage Plugins**. Apply the update and restart
@@ -48,13 +46,15 @@ LMS has a single copy to load.
 
 ## Query
 
+It reports the start offset LMS assigned to an opened playback run alongside the stored player play point and LMS's reported time.
+
 On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.request` with `["<playerid>", ["exactposition", "?"]]` as its parameters. CLI values are URL-escaped `key:value` tokens. JSON-RPC returns the fields in `result`. Optional fields are omitted when unavailable.
 
 | Field | Meaning |
 | --- | --- |
 | `version` | Response format version, integer `2`. Format 2 adds `connected_jiffies_ms` to format 1. |
 | `lms_version` | The running LMS version. Uses `unknown` if LMS does not supply a version. |
-| `plugin_version` | Exact Position version, currently `0.3.2`. |
+| `plugin_version` | Exact Position version, currently `0.3.3`. |
 | `tested` | `1` for an LMS version that passed the suite (currently 9.1.1), otherwise `0`. |
 | `state` | `no_player`, `empty` (no song in the controller queue), `stopped` (a retained song in stop mode), `loaded`, or `unsupported`. |
 | `missing` | The LMS dependency that is unavailable, raises an error or warning, or returns an unexpected value. Present for `unsupported` only. |

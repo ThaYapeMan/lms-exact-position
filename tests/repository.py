@@ -10,12 +10,13 @@ import sys
 from threading import Thread
 from urllib.parse import urlencode, urlsplit
 import xml.etree.ElementTree as ET
+from zipfile import ZipFile
 
 from integration import (HOST, HTTP, LMS_VERSION, WORK, Rpc, equal, installed_plugin_entry,
                          media, server, start_server)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build_release import RAW, ROOT, release, sources
+from build_release import PROJECT, RAW, ROOT, release, sources
 
 
 PAGE = "/settings/server/plugins.html"
@@ -34,6 +35,8 @@ def check_release(files):
                             ("maxTarget", "targetApplication/maxVersion")):
         equal(manifest.get(attribute), install.findtext(path))
     equal(manifest.findtext("desc"), install.findtext("description"))
+    equal(manifest.findtext("link"), install.findtext("homepageURL"))
+    equal(manifest.findtext("link"), PROJECT)
     print(f"PASS committed repository and ZIP match the release builder; SHA-1 {sha1(package).hexdigest()}")
     return products
 
@@ -128,6 +131,9 @@ def install(resources, library, address, version, *, local=False):
         available = save(running, "settings-repository", before, address)
         listing = row(available, "ExactPosition", version)
         assert DESCRIPTION in unescape(listing)
+        link = re.search(r'<a href="([^"]+)" target="plugin_desc">More Info</a>', listing)
+        assert link, listing
+        equal(unescape(link[1]), PROJECT)
         icon = unescape(re.search(r'<img src="([^"]+)"', listing)[1])
         assert "/imageproxy/" in icon and "icon.png" in icon
         if local:
@@ -154,36 +160,37 @@ def main():
     library = media()
     if sys.argv[1:] == ["--public"]:
         with ExitStack() as resources:
-            _, log = install(resources, library, RAW + "repo.xml", "0.3.2")
+            _, log = install(resources, library, RAW + "repo.xml", "0.3.3")
             installed_plugin_entry(resources, log)
         return
 
-    # This release changes only the version in the plugin and its LMS metadata.
-    older = dict(files)
-    for name in ("Plugin.pm", "install.xml"):
-        older[name] = older[name].replace(b"0.3.2", b"0.3.1")
+    # Exercise the update with the archive shipped to existing installations.
+    previous_zip = "dist/ExactPosition-0.3.2.zip"
+    with ZipFile(ROOT / previous_zip) as archive:
+        older = {name: archive.read(name) for name in archive.namelist()}
     previous = release(older)
+    equal(previous[previous_zip], (ROOT / previous_zip).read_bytes())
     with ExitStack() as repositories:
         current_url, current_gets = local_repository(repositories, products, files)
         with ExitStack() as running:
-            base, log = install(running, library, current_url, "0.3.2", local=True)
+            base, log = install(running, library, current_url, "0.3.3", local=True)
             installed_plugin_entry(running, log)
-        assert "/dist/ExactPosition-0.3.2.zip" in current_gets
+        assert "/dist/ExactPosition-0.3.3.zip" in current_gets
         base.rename(WORK / "fresh-install-lms")
         old_url, old_gets = local_repository(repositories, previous, older)
         with ExitStack() as running:
-            base, _ = install(running, library, old_url, "0.3.1", local=True)
+            base, _ = install(running, library, old_url, "0.3.2", local=True)
             before = page(running, "settings-before-update")
             available = save(running, "settings-update-offer", before, current_url)
-            row(available, "update:ExactPosition", "0.3.2")
-            print("PASS LMS offered the update from 0.3.1 to 0.3.2")
+            row(available, "update:ExactPosition", "0.3.3")
+            print("PASS LMS offered the update from 0.3.2 to 0.3.3")
             save(running, "settings-update", available, current_url, **{"update:ExactPosition": "Exact Position"})
             assert (base / "cache/DownloadedPlugins/ExactPosition.zip").is_file()
-        assert "/dist/ExactPosition-0.3.1.zip" in old_gets
-        equal(current_gets.count("/dist/ExactPosition-0.3.2.zip"), 2)
+        assert "/dist/ExactPosition-0.3.2.zip" in old_gets
+        equal(current_gets.count("/dist/ExactPosition-0.3.3.zip"), 2)
         with ExitStack() as running:
             cli, log = start_server(running, base)
-            check_query(running, cli, "0.3.2")
+            check_query(running, cli, "0.3.3")
             installed_plugin_entry(running, log)
             print("PASS LMS installed the offered update and answered after restart")
             active = page(running, "settings-before-remove")
