@@ -1,0 +1,7 @@
+PLUGIN_EXACTPOSITION
+	EN	Exact Position
+	NL	Exact Position
+
+PLUGIN_EXACTPOSITION_DESC
+	EN	Shows where LMS started the current track for each player, even when the playback time is briefly wrong after a seek. Reads playback information without changing it.
+	NL	Toont voor elke speler waar LMS het huidige nummer is gestart, ook als de afspeeltijd na het springen even niet klopt. Leest afspeelgegevens zonder ze te wijzigen.

@@ -1,4 +1,4 @@
-"""Exercise the plugin over CLI and JSON-RPC on an isolated LMS 9.1.1."""
+"""Exercise the plugin over CLI and JSON-RPC on an isolated LMS server."""
 from contextlib import ExitStack
 from html import unescape
 from pathlib import Path
@@ -237,16 +237,13 @@ def installed_plugin_entry(resources, log):
     (WORK / "plugin-list.html").write_bytes(page)
     row = re.search(r'<li[^>]*id="plugin-ExactPosition".*?</li>', page.decode(), re.DOTALL)
     assert row, "Exact Position is missing from the LMS plugin list"
-    assert "Exact Position (v0.3.3)" in row[0]
+    assert "Exact Position (v0.4.0)" in row[0]
     description = re.search(r'<div class="pluginDesc">[ \t]*\n([^\r\n]+)\n[ \t]*</div>', row[0])
     assert description, "The installed plugin description must occupy one line"
     rendered = unescape(description[1].strip())
     equal(rendered, (
-        "Gives the exact playback position LMS holds for each player: where the current track was "
-        "started and how far the player has played since, as two separate figures. LMS itself only "
-        "gives their sum, which is briefly wrong after a seek. Read-only: changes nothing in LMS. "
-        "Originally made for YeneY (Sonos speakers as LMS players) and LampaStream (music-reactive "
-        "Philips Hue lighting)."
+        "Shows where LMS started the current track for each player, even when the playback time "
+        "is briefly wrong after a seek. Reads playback information without changing it."
     ))
     print(f"Installed plugin description: {rendered}")
     assert 'Jaap van Vliet' in row[0]
@@ -352,8 +349,7 @@ def connected_reports(cli, rpc, scripted, log, library):
 
     def report():
         tick = scripted.stat(b"STMc")
-        # Wait on the independently stored raw STAT point before checking STMc's value.
-        answer = wait(lambda: row if (row := exact()).get("jiffies_ms") == tick else None)
+        answer = wait(lambda: row if (row := exact()).get("connected_jiffies_ms") == tick else None)
         return tick, answer
 
     cli.command("stop")
@@ -371,7 +367,7 @@ def connected_reports(cli, rpc, scripted, log, library):
           f"stored={first['connected_jiffies_ms']} ms")
     (WORK / "connected-answers.json").write_text(json.dumps(dict(held=held, reported=first), indent=2))
     scripted.stat(b"STMs")
-    wait(lambda: cli.exact().get("waitingtoplay") == "0")
+    wait(lambda: "waitingToPlay:1" not in cli.command("status", "-", "1"))
 
     second_held, _ = seek(cli, scripted, log, "12", "flc")
     assert "connected_jiffies_ms" not in second_held, second_held
@@ -381,7 +377,7 @@ def connected_reports(cli, rpc, scripted, log, library):
     print(f"Connected 3 PASS first start_s={first['start_s']} stored={first_tick} ms, "
           f"second start_s={second['start_s']} sent={second_tick} ms stored={second['connected_jiffies_ms']} ms")
     scripted.stat(b"STMs")
-    wait(lambda: cli.exact().get("waitingtoplay") == "0")
+    wait(lambda: "waitingToPlay:1" not in cli.command("status", "-", "1"))
 
     a, _ = seek(cli, scripted, log, "18", "flc")
     assert "connected_jiffies_ms" not in a, a
@@ -410,10 +406,10 @@ def transition(cli, scripted, log, library):
     scripted.stream()
     scripted.stat(b"STMc")
     scripted.stat(b"STMs")
-    wait(lambda: cli.exact().get("waitingtoplay") == "0")
+    wait(lambda: "waitingToPlay:1" not in cli.command("status", "-", "1"))
 
     scripted.stat(b"STMt", 600)
-    wait(lambda: cli.exact().get("elapsed_ms") == "600")
+    wait(lambda: float(cli.command("time", "?")[-1]) >= 0.6)
     cli.command("pause", "1")
     paused = cli.exact()
     equal((paused["mode"], paused["opened"], paused["start_s"]), ("pause", "1", "0"))
@@ -434,7 +430,7 @@ def transition(cli, scripted, log, library):
     equal(float(reopened["start_s"]), 12.5)
     scripted.stat(b"STMc")
     scripted.stat(b"STMs")
-    wait(lambda: cli.exact().get("waitingtoplay") == "0")
+    wait(lambda: "waitingToPlay:1" not in cli.command("status", "-", "1"))
 
     mark = log.stat().st_size
     scripted.stat(b"STMd", 600)
@@ -485,7 +481,7 @@ def read_only(cli, scripted, log, library, resources, queries):
                        if not field.startswith(("playlist_timestamp:", "player_ip:"))]
     notifications = []
     observer.send("version ?")
-    while (line := observer.read()) != ["version", "9.1.1"]:
+    while (line := observer.read()) != ["version", LMS_VERSION]:
         assert line, "LMS disconnected the notification reader"
         notifications.append(line)
     return dict(observation=final, log=log_lines, notifications=notifications)
@@ -510,7 +506,7 @@ def main():
 
         def absent():
             expected = dict(version=2, state="no_player", lms_version=LMS_VERSION,
-                            plugin_version="0.3.3", tested=int(LMS_VERSION == "9.1.1"))
+                            plugin_version="0.4.0", tested=int(LMS_VERSION == "9.1.1"))
             equal(cli.exact(""), {key: str(value) for key, value in expected.items()})
             equal(rpc.call("", "exactposition", "?")["result"], expected)
             unknown = "02:00:00:00:15:ff"
@@ -534,7 +530,7 @@ def main():
         def t2():
             start(cli, scripted, library, "first.m4a")
             scripted.stat(b"STMt", 753)
-            wait(lambda: cli.exact().get("elapsed_ms") == "753")
+            wait(lambda: float(cli.command("time", "?")[-1]) >= 0.753)
             _, expected = seek(cli, scripted, log, "+12", "alc")
             assert expected >= 12.753, expected
             print(f"T2 PASS relative seek matched LMS open at {expected} s")
@@ -543,7 +539,7 @@ def main():
             from threading import Timer
             start(cli, scripted, library, "first.m4a")
             scripted.stat(b"STMt", 500)
-            wait(lambda: cli.exact().get("elapsed_ms") == "500")
+            wait(lambda: float(cli.command("time", "?")[-1]) >= 0.5)
 
             # Release the new report on a wall-clock schedule, independent of every read.
             def release():
@@ -555,20 +551,20 @@ def main():
             try:
                 begin = time.monotonic_ns()
                 answer, expected = seek(cli, scripted, log, "12", "alc")
-                equal((expected, answer["elapsed_ms"], answer["waitingtoplay"]), (12.0, "500", "1"))
-                equal(float(answer["time_s"]), 12.5)
+                equal(expected, 12.0)
+                assert "waitingToPlay:1" in cli.command("status", "-", "1")
                 equal(float(cli.command("time", "?")[-1]), 12.5)
                 measured = (time.monotonic_ns() - begin) / 1e6
                 print(f"T4 PASS held new STAT 750 ms, old elapsed 500 ms, LMS time 12.5 s, "
                       f"open log and plugin 12 s at {measured:.3f} ms")
             finally:
                 timer.join()
-            wait(lambda: cli.exact().get("elapsed_ms") == "0")
+            wait(lambda: float(cli.command("time", "?")[-1]) == 12)
             scripted.stat(b"STMt", 500)
-            wait(lambda: cli.exact().get("elapsed_ms") == "500")
+            wait(lambda: float(cli.command("time", "?")[-1]) == 12.5)
             answer, expected = seek(cli, scripted, log, "60.95", "alc")
-            equal((float(answer["start_s"]), float(answer["time_s"]), float(answer["duration_s"])),
-                  (60.95, 61.0, 61.0))
+            equal(float(answer["start_s"]), 60.95)
+            equal(float(cli.command("duration", "?")[-1]), 61.0)
             equal(float(cli.command("time", "?")[-1]), 61.0)
             (WORK / "answer.json").write_text(json.dumps(rpc.call(PLAYER, "exactposition", "?")["result"], indent=2))
             print("T3 PASS start 60.95 s, LMS time capped at duration 61 s")

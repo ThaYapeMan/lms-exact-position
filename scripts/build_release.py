@@ -12,6 +12,17 @@ PROJECT = "https://github.com/ThaYapeMan/lms-exact-position"
 RAW = "https://raw.githubusercontent.com/ThaYapeMan/lms-exact-position/main/"
 
 
+def translations(files, token):
+    if "strings.txt" not in files:  # Previous releases used literal text.
+        return {"EN": token}
+    entries = files["strings.txt"].decode().strip().split("\n\n")
+    for entry in entries:
+        key, *lines = entry.splitlines()
+        if key == token:
+            return dict(line.split(None, 1) for line in lines)
+    raise ValueError(f"Missing translation for {token}")
+
+
 def release(files):
     metadata = ET.fromstring(files["install.xml"])
     version = metadata.findtext("version")
@@ -27,14 +38,17 @@ def release(files):
 
     extensions = ET.Element("extensions")
     details = ET.SubElement(extensions, "details")
-    ET.SubElement(details, "title", lang="EN").text = metadata.findtext("name")
+
     plugins = ET.SubElement(extensions, "plugins")
     plugin = ET.SubElement(plugins, "plugin", name="ExactPosition", version=version,
                            minTarget=metadata.findtext("targetApplication/minVersion"),
                            maxTarget=metadata.findtext("targetApplication/maxVersion"))
-    ET.SubElement(plugin, "title", lang="EN").text = metadata.findtext("name")
-    ET.SubElement(plugin, "desc", lang="EN").text = metadata.findtext("description")
-    ET.SubElement(plugin, "changes", lang="EN").text = "Adds a link to the plugin's page in LMS's plugin list."
+    for lang, name in translations(files, metadata.findtext("name")).items():
+        ET.SubElement(details, "title", lang=lang).text = name
+        ET.SubElement(plugin, "title", lang=lang).text = name
+    for lang, description in translations(files, metadata.findtext("description")).items():
+        ET.SubElement(plugin, "desc", lang=lang).text = description
+    ET.SubElement(plugin, "changes", lang="EN").text = "Simplifies playback queries and removes unused timing fields."
     ET.SubElement(plugin, "creator").text = metadata.findtext("creator")
     ET.SubElement(plugin, "category").text = "tools"
     ET.SubElement(plugin, "link").text = PROJECT
