@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <extension>
-  <id>lms-exact-position</id>
-  <name>PLUGIN_EXACTPOSITION</name>
-  <module>Plugins::ExactPosition::Plugin</module>
-  <version>0.4.0</version>
-  <description>PLUGIN_EXACTPOSITION_DESC</description>
-  <icon>plugins/ExactPosition/html/images/icon.png</icon>
-  <homepageURL>https://github.com/ThaYapeMan/lms-exact-position</homepageURL>
-  <creator>Jaap van Vliet</creator>
-  <defaultState>enabled</defaultState>
-  <targetApplication>
-    <id>Lyrion Music Server</id>
-    <minVersion>9.1.1</minVersion>
-    <maxVersion>*</maxVersion>
-  </targetApplication>
+	<id>lms-exact-position</id>
+	<name>PLUGIN_EXACTPOSITION</name>
+	<module>Plugins::ExactPosition::Plugin</module>
+	<version>0.4.1</version>
+	<description>PLUGIN_EXACTPOSITION_DESC</description>
+	<icon>plugins/ExactPosition/html/images/icon.png</icon>
+	<homepageURL>https://github.com/ThaYapeMan/lms-exact-position</homepageURL>
+	<category>tools</category>
+	<creator>Jaap van Vliet</creator>
+	<defaultState>enabled</defaultState>
+	<targetApplication>
+		<id>Lyrion Music Server</id>
+		<minVersion>9.1.1</minVersion>
+		<maxVersion>*</maxVersion>
+	</targetApplication>
 </extension>

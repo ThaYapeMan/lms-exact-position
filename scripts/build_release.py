@@ -48,7 +48,7 @@ def release(files):
         ET.SubElement(plugin, "title", lang=lang).text = name
     for lang, description in translations(files, metadata.findtext("description")).items():
         ET.SubElement(plugin, "desc", lang=lang).text = description
-    ET.SubElement(plugin, "changes", lang="EN").text = "Simplifies playback queries and removes unused timing fields."
+    ET.SubElement(plugin, "changes", lang="EN").text = "Follows the coding style of LMS's own plugins; no change in behaviour."
     ET.SubElement(plugin, "creator").text = metadata.findtext("creator")
     ET.SubElement(plugin, "category").text = "tools"
     ET.SubElement(plugin, "link").text = PROJECT

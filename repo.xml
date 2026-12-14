@@ -5,18 +5,18 @@
     <title lang="NL">Exact Position</title>
   </details>
   <plugins>
-    <plugin name="ExactPosition" version="0.4.0" minTarget="9.1.1" maxTarget="*">
+    <plugin name="ExactPosition" version="0.4.1" minTarget="9.1.1" maxTarget="*">
       <title lang="EN">Exact Position</title>
       <title lang="NL">Exact Position</title>
       <desc lang="EN">Shows where LMS started the current track for each player, even when the playback time is briefly wrong after a seek. Reads playback information without changing it.</desc>
       <desc lang="NL">Toont voor elke speler waar LMS het huidige nummer is gestart, ook als de afspeeltijd na het springen even niet klopt. Leest afspeelgegevens zonder ze te wijzigen.</desc>
-      <changes lang="EN">Simplifies playback queries and removes unused timing fields.</changes>
+      <changes lang="EN">Follows the coding style of LMS's own plugins; no change in behaviour.</changes>
       <creator>Jaap van Vliet</creator>
       <category>tools</category>
       <link>https://github.com/ThaYapeMan/lms-exact-position</link>
       <icon>https://raw.githubusercontent.com/ThaYapeMan/lms-exact-position/main/Plugins/ExactPosition/HTML/EN/plugins/ExactPosition/html/images/icon.png</icon>
-      <url>https://raw.githubusercontent.com/ThaYapeMan/lms-exact-position/main/dist/ExactPosition-0.4.0.zip</url>
-      <sha>a1be72103fbe019f587d2913a0422451ce8be2eb</sha>
+      <url>https://raw.githubusercontent.com/ThaYapeMan/lms-exact-position/main/dist/ExactPosition-0.4.1.zip</url>
+      <sha>460d153aedea783eb1d67d49e71e9c03366810b0</sha>
     </plugin>
   </plugins>
 </extensions>

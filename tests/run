@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+perl -ne '
+    die "Plugin.pm line $. violates the style rules\n"
+        if /^ / || /\buse\s+warnings\b/ || /^\s*sub\s+\w\w*_/;
+' Plugins/ExactPosition/Plugin.pm
 if [ -z "${EXACTPOS_TRANSCRIPT:-}" ]; then
     cache=.test-cache/exactpos-04
     mkdir -p "$cache"

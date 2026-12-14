@@ -32,7 +32,7 @@ To check the installation, send `exactposition ?` over the LMS command-line
 interface. Here is the reply from LMS 9.1.1 when no player is specified.
 
 ```text
-exactposition lms_version:9.1.1 plugin_version:0.4.0 state:no_player tested:1 version:2
+exactposition lms_version:9.1.1 plugin_version:0.4.1 state:no_player tested:1 version:2
 ```
 
 LMS offers new versions under **Manage Plugins**. Apply the update and restart
@@ -56,7 +56,7 @@ On the LMS CLI, send `<playerid> exactposition ?`. On JSON-RPC, call `slim.reque
 | --- | --- |
 | `version` | Response format version, integer `2`. Format 2 adds `connected_jiffies_ms` to format 1. |
 | `lms_version` | The running LMS version. |
-| `plugin_version` | Exact Position version, currently `0.4.0`. |
+| `plugin_version` | Exact Position version, currently `0.4.1`. |
 | `tested` | `1` for an LMS version that passed the suite (currently 9.1.1), otherwise `0`. |
 | `state` | `no_player`, `empty` (no song in the controller queue), `stopped` (a retained song in stop mode), `loaded`, or `unsupported`. |
 | `missing` | A short error message if the playback query failed. Present for `unsupported` only. |

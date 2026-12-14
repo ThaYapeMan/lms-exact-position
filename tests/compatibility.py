@@ -13,7 +13,7 @@ def prepare_plugin(plugin, startup=None):
 
 
 def expected(version=LMS_VERSION):
-    return dict(version=2, lms_version=version, plugin_version="0.4.0", tested=int(version == "9.1.1"))
+    return dict(version=2, lms_version=version, plugin_version="0.4.1", tested=int(version == "9.1.1"))
 
 
 def exact(rpc):

@@ -237,7 +237,7 @@ def installed_plugin_entry(resources, log):
     (WORK / "plugin-list.html").write_bytes(page)
     row = re.search(r'<li[^>]*id="plugin-ExactPosition".*?</li>', page.decode(), re.DOTALL)
     assert row, "Exact Position is missing from the LMS plugin list"
-    assert "Exact Position (v0.4.0)" in row[0]
+    assert "Exact Position (v0.4.1)" in row[0]
     description = re.search(r'<div class="pluginDesc">[ \t]*\n([^\r\n]+)\n[ \t]*</div>', row[0])
     assert description, "The installed plugin description must occupy one line"
     rendered = unescape(description[1].strip())
@@ -506,7 +506,7 @@ def main():
 
         def absent():
             expected = dict(version=2, state="no_player", lms_version=LMS_VERSION,
-                            plugin_version="0.4.0", tested=int(LMS_VERSION == "9.1.1"))
+                            plugin_version="0.4.1", tested=int(LMS_VERSION == "9.1.1"))
             equal(cli.exact(""), {key: str(value) for key, value in expected.items()})
             equal(rpc.call("", "exactposition", "?")["result"], expected)
             unknown = "02:00:00:00:15:ff"

@@ -4,7 +4,7 @@
     my $directory = __FILE__;
     $directory =~ s{/Plugin\.pm$}{};
     my $query = \&query;
-    my $snapshot = \&snapshot;
+    my $snapshot = \&_snapshot;
 
     if (open my $input, '<', "$directory/startup-fault") {
         my $fault = <$input>;
@@ -17,10 +17,10 @@
                 $query->(@_);
             };
         } else {
-            *snapshot = sub { die "Playback unavailable\n" };
+            *_snapshot = sub { die "Playback unavailable\n" };
         }
     } else {
-        *snapshot = sub {
+        *_snapshot = sub {
             die "Playback unavailable\n" if -e "$directory/query-fault";
             return $snapshot->(@_);
         };
